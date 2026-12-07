@@ -1,0 +1,6 @@
+<resources>
+    <string name="spike_label">OE Spike</string>
+    <string name="request_permission">Request READ_SMS</string>
+    <string name="read_latest">Probe the inbox</string>
+    <string name="open_app_info">Open App Info</string>
+</resources>

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+      READ_SMS is the only sensitive permission this app requests. The inbox is
+      read on a date-scoped query and nothing older than the scan watermark is
+      ever touched.
+
+      No INTERNET permission is declared, by design: every byte this app reads
+      is processed on the device and nothing is sent anywhere.
+
+      allowBackup is false so that Android's Auto Backup cannot copy the
+      database to the user's Google Drive. Auto Backup is performed by the
+      system, not by this process, so it would work even without INTERNET.
+    -->
+
+    <uses-permission android:name="android.permission.READ_SMS" />
+
+    <application
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.OrganiseEverything">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+    </application>
+
+</manifest>

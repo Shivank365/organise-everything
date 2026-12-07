@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<navigation xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/nav_graph"
+    app:startDestination="@id/expensesFragment">
+
+    <fragment
+        android:id="@+id/expensesFragment"
+        android:name="com.shivankar.organiseeverything.ui.expenses.ExpensesFragment"
+        android:label="@string/tab_expenses"
+        tools:layout="@layout/fragment_placeholder"
+        xmlns:tools="http://schemas.android.com/tools" />
+
+    <fragment
+        android:id="@+id/todayFragment"
+        android:name="com.shivankar.organiseeverything.ui.today.TodayFragment"
+        android:label="@string/tab_today" />
+
+    <fragment
+        android:id="@+id/todoFragment"
+        android:name="com.shivankar.organiseeverything.ui.todo.TodoFragment"
+        android:label="@string/tab_todo" />
+
+</navigation>
