@@ -14,12 +14,14 @@ import androidx.room.RoomDatabase;
  * <p>Destructive migration is deliberate while the schema is still moving —
  * see the plan. Revisit before the schema is worth preserving.
  */
-@Database(entities = {TodoItem.class}, version = 1, exportSchema = false)
+@Database(entities = {TodoItem.class, KnownSender.class}, version = 2, exportSchema = false)
 public abstract class AppDatabase extends RoomDatabase {
 
     private static final String NAME = "organise-everything.db";
 
     public abstract TodoDao todoDao();
+
+    public abstract KnownSenderDao knownSenderDao();
 
     private static volatile AppDatabase instance;
 

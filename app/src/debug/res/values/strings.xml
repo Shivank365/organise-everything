@@ -3,4 +3,11 @@
     <string name="request_permission">Request READ_SMS</string>
     <string name="read_latest">Probe the inbox</string>
     <string name="open_app_info">Open App Info</string>
+
+    <string name="paste_label">OE Paste</string>
+    <string name="paste_sender_hint">Sender, e.g. JD-AXISBK-S</string>
+    <string name="paste_body_hint">Paste the message body here</string>
+    <string name="paste_run">Run the filter</string>
+    <string name="paste_clear">Clear</string>
+    <string name="paste_add_sender">Add to known senders</string>
 </resources>

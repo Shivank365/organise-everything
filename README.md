@@ -49,9 +49,14 @@ Two device-side steps that no amount of code can replace:
    "Never sleeping apps" and exclude it from battery optimisation, or the
    periodic scan will not run on schedule.
 
-Debug builds install a second launcher icon, **OE Spike**, which checks whether
-this device will grant `READ_SMS` at all and reports why if it will not. It is
-absent from release builds.
+Debug builds install two extra launcher icons, both absent from release builds:
+
+- **OE Spike** checks whether this device will grant `READ_SMS` at all, and
+  reports why if it will not.
+- **OE Paste** is the test harness. Paste a sender header and a message body
+  and it reports what the filter decides and why, what the parsers extract,
+  and whether the sender is trusted. An unrecognised sender can be added to
+  the registry with one tap. Nothing pasted into it is stored.
 
 ## Licence
 
