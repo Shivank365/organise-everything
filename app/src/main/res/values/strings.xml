@@ -6,7 +6,6 @@
     <string name="tab_todo">To-do</string>
 
     <string name="placeholder_expenses">Expenses</string>
-    <string name="placeholder_today">Today</string>
 
     <string name="todo_add">Add to-do</string>
     <string name="todo_edit">Edit to-do</string>
@@ -14,4 +13,10 @@
     <string name="todo_save">Save</string>
     <string name="todo_delete">Delete</string>
     <string name="todo_empty">Nothing to do yet.\nTap + to add something.</string>
+
+    <string name="today_empty">No meetings today.</string>
+    <string name="today_untitled">(No title)</string>
+    <string name="today_permission_rationale">Organise Everything reads today\'s meetings from the calendar on this phone. Nothing is sent anywhere, and nothing is written to your calendar.</string>
+    <string name="today_grant">Allow calendar access</string>
+    <string name="today_open_settings">Open app settings</string>
 </resources>

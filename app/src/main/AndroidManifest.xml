@@ -2,9 +2,15 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!--
-      READ_SMS is the only sensitive permission this app requests. The inbox is
-      read on a date-scoped query and nothing older than the scan watermark is
-      ever touched.
+      Two sensitive permissions, both read-only and both answered entirely on
+      the device.
+
+      READ_SMS: the inbox is read on a date-scoped query and nothing older than
+      the scan watermark is ever touched.
+
+      READ_CALENDAR: today's events are read straight from the calendar
+      provider each time the tab is shown. No calendar data is ever written,
+      and none of it is stored in this app's database.
 
       No INTERNET permission is declared, by design: every byte this app reads
       is processed on the device and nothing is sent anywhere.
@@ -15,6 +21,7 @@
     -->
 
     <uses-permission android:name="android.permission.READ_SMS" />
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
 
     <application
         android:allowBackup="false"

@@ -23,7 +23,7 @@ list. It runs on one phone, is installed by sideloading, and has no server.
 | Permission | Why |
 | --- | --- |
 | `READ_SMS` | Reads bank transaction alerts. The query is scoped by date in the `ContentResolver` selection, so nothing older than the last scan is ever touched. |
-| `READ_CALENDAR` | Reads today's events for the Today tab. Not requested yet. |
+| `READ_CALENDAR` | Reads today's events for the Today tab, fresh on each visit. Read-only: nothing is written to the calendar, and no event is stored in this app's database. Requested from the Today tab, so the other tabs work without it. |
 
 That is the complete list.
 

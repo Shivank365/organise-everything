@@ -15,7 +15,7 @@
         android:id="@+id/todayFragment"
         android:name="com.shivankar.organiseeverything.ui.today.TodayFragment"
         android:label="@string/tab_today"
-        tools:layout="@layout/fragment_placeholder" />
+        tools:layout="@layout/fragment_today" />
 
     <fragment
         android:id="@+id/todoFragment"
