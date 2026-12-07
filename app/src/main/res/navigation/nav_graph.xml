@@ -9,7 +9,7 @@
         android:id="@+id/expensesFragment"
         android:name="com.shivankar.organiseeverything.ui.expenses.ExpensesFragment"
         android:label="@string/tab_expenses"
-        tools:layout="@layout/fragment_placeholder" />
+        tools:layout="@layout/fragment_expenses" />
 
     <fragment
         android:id="@+id/todayFragment"

@@ -2,6 +2,7 @@ package com.shivankar.organiseeverything.data.parse;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 
 import java.util.OptionalLong;
 import java.util.regex.Matcher;
@@ -34,6 +35,18 @@ public final class MoneyParser {
      * ({@code 12,34,567}), or no grouping at all. Deliberately refuses
      * nonsense like {@code 1,2,3}.
      */
+    /**
+     * What an amount looks like, for parsers that must anchor on a label.
+     * Shared so that "an amount" means one thing across the whole app.
+     */
+    @VisibleForTesting
+    public static final String AMOUNT_REGEX =
+            "(?:\\d{1,3}(?:,\\d{3})+|\\d{1,2}(?:,\\d{2})*,\\d{3}|\\d+)(?:\\.\\d{1,2})?";
+
+    /** Currency markers this app accepts, for the same reason. */
+    @VisibleForTesting
+    public static final String CURRENCY_REGEX = "(?:INR|RS|₹)\\.?";
+
     private static final String GROUPED_DIGITS =
             "(?:\\d{1,3}(?:,\\d{3})+|\\d{1,2}(?:,\\d{2})*,\\d{3}|\\d+)";
 

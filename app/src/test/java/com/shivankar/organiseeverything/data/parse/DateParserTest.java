@@ -168,4 +168,24 @@ public class DateParserTest {
         assertFalse(DateParser.findFirst("no date here at all").isPresent());
         assertFalse(DateParser.findFirst(null).isPresent());
     }
+
+    @Test
+    public void acceptsAxisCommaBetweenDateAndTime() {
+        assertEquals(LocalDateTime.of(2026, 12, 6, 21, 3, 32),
+                DateParser.dateTime("06-12-26, 21:03:32").get());
+        assertEquals(LocalDateTime.of(2026, 12, 6, 21, 3, 0),
+                DateParser.dateTime("06-12-26, 21:03").get());
+    }
+
+    @Test
+    public void findsACommaSeparatedTimestampInsideABody() {
+        String body = "INR 450.00 debited from A/c no. XX4903 on 06-12-26, 21:03:32.";
+        assertEquals(LocalDateTime.of(2026, 12, 6, 21, 3, 32),
+                DateParser.findFirst(body).get());
+    }
+
+    @Test
+    public void aStrayCommaWithoutATimeIsStillRejected() {
+        rejected("06-12-26,");
+    }
 }

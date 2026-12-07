@@ -6,6 +6,7 @@ import androidx.annotation.NonNull;
 import androidx.room.Database;
 import androidx.room.Room;
 import androidx.room.RoomDatabase;
+import androidx.room.TypeConverters;
 
 /**
  * The single on-device database. Nothing in here ever leaves the phone: the
@@ -14,7 +15,17 @@ import androidx.room.RoomDatabase;
  * <p>Destructive migration is deliberate while the schema is still moving —
  * see the plan. Revisit before the schema is worth preserving.
  */
-@Database(entities = {TodoItem.class, KnownSender.class}, version = 2, exportSchema = false)
+@Database(
+        entities = {
+                TodoItem.class,
+                KnownSender.class,
+                Expense.class,
+                ReviewItem.class,
+                ScanState.class
+        },
+        version = 4,
+        exportSchema = false)
+@TypeConverters(Converters.class)
 public abstract class AppDatabase extends RoomDatabase {
 
     private static final String NAME = "organise-everything.db";
@@ -22,6 +33,12 @@ public abstract class AppDatabase extends RoomDatabase {
     public abstract TodoDao todoDao();
 
     public abstract KnownSenderDao knownSenderDao();
+
+    public abstract ExpenseDao expenseDao();
+
+    public abstract ReviewItemDao reviewItemDao();
+
+    public abstract ScanStateDao scanStateDao();
 
     private static volatile AppDatabase instance;
 

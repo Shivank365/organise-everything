@@ -1,0 +1,118 @@
+package com.shivankar.organiseeverything.data;
+
+import android.content.ContentResolver;
+import android.content.Context;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.lifecycle.LiveData;
+import androidx.lifecycle.MutableLiveData;
+
+import com.shivankar.organiseeverything.data.parse.ParserRegistry;
+import com.shivankar.organiseeverything.data.sms.MessageFilter;
+import com.shivankar.organiseeverything.data.sms.ScanResult;
+import com.shivankar.organiseeverything.data.sms.SmsScanner;
+
+import java.time.ZoneId;
+import java.util.List;
+import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * Runs scans off the main thread and hands the UI a live list.
+ *
+ * <p>Single-threaded on purpose: two scans can never interleave, so the
+ * watermark cannot be advanced by one while the other is still reading.
+ */
+public class ExpenseRepository {
+
+    private final ExpenseDao expenses;
+    private final ReviewItemDao reviews;
+    private final ScanStateDao scanState;
+    private final SenderRegistry senders;
+    private final ContentResolver resolver;
+    private final ZoneId zone;
+    private final Executor io;
+
+    @Nullable
+    private final ExecutorService owned;
+
+    private final MutableLiveData<String> lastScan = new MutableLiveData<>();
+
+    public ExpenseRepository(@NonNull Context context) {
+        AppDatabase db = AppDatabase.get(context);
+        ExecutorService service = Executors.newSingleThreadExecutor();
+
+        this.expenses = db.expenseDao();
+        this.reviews = db.reviewItemDao();
+        this.scanState = db.scanStateDao();
+        this.senders = new SenderRegistry(db.knownSenderDao());
+        this.resolver = context.getContentResolver();
+        this.zone = ZoneId.systemDefault();
+        this.io = service;
+        this.owned = service;
+    }
+
+    /** Test seam. */
+    public ExpenseRepository(@NonNull ExpenseDao expenses,
+                             @NonNull ReviewItemDao reviews,
+                             @NonNull ScanStateDao scanState,
+                             @NonNull SenderRegistry senders,
+                             @NonNull ContentResolver resolver,
+                             @NonNull ZoneId zone,
+                             @NonNull Executor io) {
+        this.expenses = expenses;
+        this.reviews = reviews;
+        this.scanState = scanState;
+        this.senders = senders;
+        this.resolver = resolver;
+        this.zone = zone;
+        this.io = io;
+        this.owned = null;
+    }
+
+    public LiveData<List<Expense>> observeAll() {
+        return expenses.observeAll();
+    }
+
+    public LiveData<Integer> observeReviewCount() {
+        return reviews.observeUnresolvedCount();
+    }
+
+    /** What the last scan did, for the status line. */
+    public LiveData<String> observeLastScan() {
+        return lastScan;
+    }
+
+    /**
+     * Reads everything newer than the watermark. Safe to call on every resume:
+     * the first call only sets the watermark, and a repeat covering the same
+     * window stores nothing.
+     */
+    public void scan() {
+        io.execute(() -> {
+            long now = System.currentTimeMillis();
+            senders.ensureSeeded(now);
+
+            // Built fresh each scan, so a sender added since the last one is
+            // picked up without restarting the app.
+            SmsScanner scanner = new SmsScanner(
+                    new MessageFilter(senders.snapshot()),
+                    ParserRegistry.withDefaults(),
+                    expenses,
+                    reviews,
+                    scanState,
+                    zone);
+
+            ScanResult result = scanner.scanUpTo(resolver, now);
+            lastScan.postValue(result.toString());
+        });
+    }
+
+    public void shutdown() {
+        if (owned != null) {
+            owned.shutdown();
+        }
+    }
+}

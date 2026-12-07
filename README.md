@@ -13,7 +13,12 @@ list. It runs on one phone, is installed by sideloading, and has no server.
   the database to Google Drive. That upload is performed by the system rather
   than by this process, so it would happen even without `INTERNET`.
 - No backend, no cloud sync, no analytics, no crash reporting.
-- OTP messages are discarded without being stored at all, bodies included.
+- OTP messages are discarded without being stored at all, bodies included. On
+  Android 17 they do not even arrive: the SMS provider withholds an
+  OTP-classified message from an app that holds `READ_SMS` without being the
+  default SMS handler. Verified on a device, not assumed. The app's own OTP
+  rules stay as a second line of defence for older releases and for the
+  classifier's misses.
 - **No real data is in this repository.** No message, amount, account number,
   balance or counterparty name. Test fixtures keep the structure of real bank
   messages and regenerate every value. Screenshots come from demo-data mode.
@@ -22,10 +27,32 @@ list. It runs on one phone, is installed by sideloading, and has no server.
 
 | Permission | Why |
 | --- | --- |
-| `READ_SMS` | Reads bank transaction alerts. The query is scoped by date in the `ContentResolver` selection, so nothing older than the last scan is ever touched. |
+| `READ_SMS` | Reads bank transaction alerts. The query is scoped by date in the `ContentResolver` selection and clamped so that nothing older than the moment the app was installed is ever read. There is no backfill, and no broadcast receiver: the inbox is read, never intercepted. |
 | `READ_CALENDAR` | Reads today's events for the Today tab, fresh on each visit. Read-only: nothing is written to the calendar, and no event is stored in this app's database. Requested from the Today tab, so the other tabs work without it. |
 
 That is the complete list.
+
+## How a message becomes an expense
+
+1. **Scan.** Every time the Expenses tab resumes, the inbox is read forward
+   from a watermark. The first ever run only sets the watermark and reads
+   nothing, so no message that predates the install is ever looked at. Each
+   scan re-reads a six-hour overlap, clamped so it can never cross that
+   install-time floor — the `date` column is the time the network says a
+   message was sent, which is not the order rows are inserted in, and a message
+   was observed on a device appearing with a date behind a watermark the
+   scanner had already passed.
+2. **Filter.** Three outcomes. Discard stores nothing at all. Review stores the
+   message to be looked at by hand. Accept goes on to the parsers.
+3. **Parse.** The sender's DLT entity code picks the parsers to try. Amounts
+   are read as paise in a `long`; the transaction amount is anchored on the
+   bank's verb, so a running balance is never booked as an expense.
+4. **Store.** A message that no parser understands lands in review rather than
+   being lost. The row's key is the UPI reference where there is one, which is
+   stable where a timestamp is not, mixed with the bank and the direction so
+   that both legs of an internal transfer survive as two rows.
+
+Re-scanning is therefore free: the same window read twice stores nothing twice.
 
 ## Build
 

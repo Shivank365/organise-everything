@@ -49,8 +49,8 @@ public final class DateParser {
     /** Candidate substrings worth attempting, so findFirst is not O(formats x positions). */
     private static final Pattern CANDIDATE = Pattern.compile(
             "\\d{4}-\\d{2}-\\d{2}"
-                    + "|\\d{1,2}[-/]\\d{1,2}[-/]\\d{2,4}(?:\\s+\\d{1,2}:\\d{2}(?::\\d{2})?)?"
-                    + "|\\d{1,2}[- ][A-Za-z]{3}[- ]\\d{2,4}(?:\\s+\\d{1,2}:\\d{2}(?::\\d{2})?)?");
+                    + "|\\d{1,2}[-/]\\d{1,2}[-/]\\d{2,4}(?:,?\\s+\\d{1,2}:\\d{2}(?::\\d{2})?)?"
+                    + "|\\d{1,2}[- ][A-Za-z]{3}[- ]\\d{2,4}(?:,?\\s+\\d{1,2}:\\d{2}(?::\\d{2})?)?");
 
     @NonNull
     private static DateTimeFormatter dayFirst(@NonNull String datePattern, boolean shortYear) {
@@ -76,6 +76,11 @@ public final class DateParser {
     private static DateTimeFormatter withOptionalTime(@NonNull DateTimeFormatterBuilder builder) {
         return builder
                 .optionalStart()
+                // Axis writes "06-12-26, 21:03:32": a comma between the date
+                // and the time that no other bank in this list uses.
+                .optionalStart()
+                .appendLiteral(',')
+                .optionalEnd()
                 .appendLiteral(' ')
                 .appendPattern("H:mm")
                 .optionalStart()

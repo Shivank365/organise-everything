@@ -7,4 +7,8 @@
     <color name="teal_700">#FF018786</color>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+
+    <!-- Direction, not profit and loss: a credit is money arriving. -->
+    <color name="debit">#FFB3261E</color>
+    <color name="credit">#FF1B6B3A</color>
 </resources>

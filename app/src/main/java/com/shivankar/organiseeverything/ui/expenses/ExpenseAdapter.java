@@ -1,0 +1,92 @@
+package com.shivankar.organiseeverything.ui.expenses;
+
+import android.view.LayoutInflater;
+import android.view.ViewGroup;
+
+import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.DiffUtil;
+import androidx.recyclerview.widget.ListAdapter;
+import androidx.recyclerview.widget.RecyclerView;
+
+import com.shivankar.organiseeverything.R;
+import com.shivankar.organiseeverything.data.Expense;
+import com.shivankar.organiseeverything.data.parse.Direction;
+import com.shivankar.organiseeverything.data.parse.MoneyParser;
+import com.shivankar.organiseeverything.databinding.ItemExpenseBinding;
+
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+import java.util.Objects;
+
+/** The raw list. No grouping, no categories: this is the pipeline's output. */
+public class ExpenseAdapter extends ListAdapter<Expense, ExpenseAdapter.Holder> {
+
+    private final SimpleDateFormat dayFormat =
+            new SimpleDateFormat("d MMM, HH:mm", Locale.getDefault());
+
+    public ExpenseAdapter() {
+        super(DIFF);
+    }
+
+    private static final DiffUtil.ItemCallback<Expense> DIFF =
+            new DiffUtil.ItemCallback<Expense>() {
+                @Override
+                public boolean areItemsTheSame(@NonNull Expense a, @NonNull Expense b) {
+                    return a.id == b.id;
+                }
+
+                @Override
+                public boolean areContentsTheSame(@NonNull Expense a, @NonNull Expense b) {
+                    return a.amountPaise == b.amountPaise
+                            && a.direction == b.direction
+                            && a.occurredAt == b.occurredAt
+                            && Objects.equals(a.counterparty, b.counterparty)
+                            && Objects.equals(a.accountMask, b.accountMask)
+                            && Objects.equals(a.category, b.category);
+                }
+            };
+
+    @NonNull
+    @Override
+    public Holder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+        return new Holder(ItemExpenseBinding.inflate(
+                LayoutInflater.from(parent.getContext()), parent, false));
+    }
+
+    @Override
+    public void onBindViewHolder(@NonNull Holder holder, int position) {
+        holder.bind(getItem(position), dayFormat);
+    }
+
+    static class Holder extends RecyclerView.ViewHolder {
+
+        private final ItemExpenseBinding binding;
+
+        Holder(@NonNull ItemExpenseBinding binding) {
+            super(binding.getRoot());
+            this.binding = binding;
+        }
+
+        void bind(@NonNull Expense expense, @NonNull SimpleDateFormat dayFormat) {
+            boolean credit = expense.direction == Direction.CREDIT;
+            binding.amount.setText((credit ? "+" : "−")
+                    + MoneyParser.format(expense.amountPaise));
+            binding.amount.setTextColor(binding.amount.getResources().getColor(
+                    credit ? R.color.credit : R.color.debit,
+                    binding.getRoot().getContext().getTheme()));
+
+            String who = expense.counterparty == null || expense.counterparty.trim().isEmpty()
+                    ? expense.entityCode
+                    : expense.counterparty.trim();
+            binding.counterparty.setText(who);
+
+            StringBuilder detail = new StringBuilder(dayFormat.format(new Date(expense.occurredAt)));
+            if (expense.accountMask != null && !expense.accountMask.isEmpty()) {
+                detail.append(" · ").append(expense.accountMask);
+            }
+            detail.append(" · ").append(expense.entityCode);
+            binding.detail.setText(detail);
+        }
+    }
+}
