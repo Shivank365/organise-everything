@@ -59,7 +59,7 @@ public class MessageFilter {
 
     @NonNull
     public FilterDecision decide(@Nullable String rawSender, @Nullable String rawBody) {
-        NormalisedSender sender = SenderNormaliser.normalise(rawSender, known.knownCodes());
+        NormalisedSender sender = SenderNormaliser.normalise(rawSender, known);
         String body = rawBody == null ? "" : rawBody;
 
         // --- Discard rules. These run before anything else. ---

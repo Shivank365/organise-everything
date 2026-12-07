@@ -109,4 +109,27 @@ public class SenderRegistryTest {
 
         assertEquals("AXISBK", dao.getAllOnce().get(0).entityCode);
     }
+
+    @Test
+    public void theSnapshotCarriesTheAliasForTheBankWithNoDltHeader() {
+        registry.ensureSeeded(NOW);
+
+        SenderLookup lookup = registry.snapshot();
+
+        assertEquals("CANBNK", lookup.matchTokens().get("CANARA BANK"));
+        assertEquals("CANBNK", lookup.matchTokens().get("CANARABANK"));
+        // Every code still maps to itself.
+        assertEquals("AXISBK", lookup.matchTokens().get("AXISBK"));
+    }
+
+    @Test
+    public void aSenderRemovedFromTheTableTakesItsAliasesWithIt() {
+        registry.ensureSeeded(NOW);
+        registry.remove("CANBNK");
+
+        SenderLookup lookup = registry.snapshot();
+
+        assertFalse(lookup.isKnown("CANBNK"));
+        assertFalse(lookup.matchTokens().containsKey("CANARA BANK"));
+    }
 }

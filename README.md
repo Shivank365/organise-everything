@@ -44,15 +44,41 @@ That is the complete list.
    scanner had already passed.
 2. **Filter.** Three outcomes. Discard stores nothing at all. Review stores the
    message to be looked at by hand. Accept goes on to the parsers.
-3. **Parse.** The sender's DLT entity code picks the parsers to try. Amounts
-   are read as paise in a `long`; the transaction amount is anchored on the
-   bank's verb, so a running balance is never booked as an expense.
+3. **Parse.** The sender's entity code picks the parsers to try, and the first
+   one that recognises the body wins. Amounts are read as paise in a `long`;
+   the transaction amount is anchored on the bank's verb, so a running balance
+   or an available limit is never booked as an expense.
 4. **Store.** A message that no parser understands lands in review rather than
    being lost. The row's key is the UPI reference where there is one, which is
    stable where a timestamp is not, mixed with the bank and the direction so
    that both legs of an internal transfer survive as two rows.
 
 Re-scanning is therefore free: the same window read twice stores nothing twice.
+
+### The parser families
+
+| Family | Sender | What it claims |
+| --- | --- | --- |
+| `AXIS_ACCOUNT` | `AXISBK` | Account debits and credits. Refuses any body naming a card. |
+| `AXIS_CARD` | `AXISBK` | Card spends. Requires a card marker, so the two can share one sender. |
+| `CANARA` | `CANBNK` | Account debits written `Dr.` and credits spelt out. |
+| `HDFC_CARD` | `HDFCBK` | Card spends. |
+| `HSBC_CARD` | `HSBCIN` | Card spends. |
+
+Two senders need explaining. Axis sends account and card alerts under the same
+entity code, so that split is made on the body and not on the sender — the card
+parser demands a card marker and the account parser refuses one, which makes
+them mutually exclusive by construction rather than by ordering. And Canara
+does not send over DLT at all: its header reads "Canara Bank", with no route,
+no suffix and no six-character code to find, so a sender row may carry alias
+text matched against the raw header. Text we recognise outranks a guess at the
+header's shape, which matters more than it sounds: "Canara" is itself six
+characters long, and read as a bare entity code it becomes `CANARA`, a code no
+registry has ever contained.
+
+A family the parsers do not cover is not lost. It lands in the review bucket
+with the reason "no parser matched", which is how the next format announces
+itself.
 
 ## Build
 

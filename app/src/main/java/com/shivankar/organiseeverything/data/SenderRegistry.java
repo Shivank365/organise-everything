@@ -7,8 +7,10 @@ import com.shivankar.organiseeverything.data.sms.SenderLookup;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * The editable list of senders this app trusts.
@@ -31,7 +33,10 @@ public class SenderRegistry {
     public static List<KnownSender> defaults(long now) {
         return new ArrayList<>(Arrays.asList(
                 KnownSender.of("AXISBK", "Axis Bank", "AXIS", true, now),
-                KnownSender.of("CANBNK", "Canara Bank", "CANARA", true, now),
+                // Canara does not send over DLT: the header reads
+                // "Canara Bank", and the body signs off "-CanaraBank".
+                KnownSender.of("CANBNK", "Canara Bank", "CANARA",
+                        "CANARA BANK,CANARABANK,CANARA", true, now),
                 KnownSender.of("HDFCBK", "HDFC Bank", "HDFC", true, now),
                 KnownSender.of("HSBCIN", "HSBC", "HSBC", true, now)));
     }
@@ -46,10 +51,21 @@ public class SenderRegistry {
         }
     }
 
-    /** A snapshot of the codes worth trusting, for the filter to match against. */
+    /** A snapshot of the senders worth trusting, for the filter to match against. */
     @NonNull
     public SenderLookup snapshot() {
-        return SenderLookup.of(dao.transactionalCodes());
+        List<String> codes = new ArrayList<>();
+        Map<String, String> aliases = new LinkedHashMap<>();
+        for (KnownSender sender : dao.transactionalSenders()) {
+            codes.add(sender.entityCode);
+            for (String alias : sender.aliases.split(",")) {
+                String trimmed = alias.trim();
+                if (!trimmed.isEmpty()) {
+                    aliases.put(trimmed.toUpperCase(Locale.ROOT), sender.entityCode);
+                }
+            }
+        }
+        return SenderLookup.withAliases(codes, aliases);
     }
 
     /** Called from the debug screen when an unknown sender turns out to be real. */

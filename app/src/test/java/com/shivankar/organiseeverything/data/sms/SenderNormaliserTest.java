@@ -110,4 +110,52 @@ public class SenderNormaliserTest {
     public void keepsTheRawHeaderForDisplay() {
         assertEquals("JD-AXISBK-S", SenderNormaliser.normalise("JD-AXISBK-S").raw);
     }
+
+    @Test
+    public void anUnstructuredHeaderIsResolvedByItsAlias() {
+        // Canara does not send over DLT. The header is literally "Canara Bank":
+        // no route, no suffix, no six-character code to find.
+        SenderLookup known = SenderLookup.withAliases(
+                java.util.Arrays.asList("CANBNK", "AXISBK"),
+                java.util.Collections.singletonMap("CANARA BANK", "CANBNK"));
+
+        assertEquals("CANBNK", SenderNormaliser.normalise("Canara Bank", known).entityCode);
+        assertEquals("CANBNK", SenderNormaliser.normalise("CANARA BANK", known).entityCode);
+    }
+
+    @Test
+    public void withoutTheAliasThatHeaderStaysUnknown() {
+        // Which is the honest outcome: it then meets the unknown-sender net.
+        assertNull(SenderNormaliser.normalise(
+                "Canara Bank", SenderLookup.of("CANBNK", "AXISBK")).entityCode);
+    }
+
+    @Test
+    public void aDltHeaderIsStillDecidedByItsStructureNotAnAlias() {
+        SenderLookup known = SenderLookup.withAliases(
+                java.util.Arrays.asList("CANBNK", "AXISBK"),
+                java.util.Collections.singletonMap("AXIS", "CANBNK"));
+
+        assertEquals("AXISBK", SenderNormaliser.normalise("JD-AXISBK-S", known).entityCode);
+    }
+
+    @Test
+    public void aKnownAliasOutranksTheBareCodeGuess() {
+        // "Canara" is six letters, so the bare-entity-code pattern matches it
+        // and yields CANARA, which no registry has ever heard of. Found on a
+        // device, where the sender arrived truncated to exactly that.
+        SenderLookup known = SenderLookup.withAliases(
+                java.util.Arrays.asList("CANBNK", "AXISBK"),
+                java.util.Collections.singletonMap("CANARA", "CANBNK"));
+
+        assertEquals("CANBNK", SenderNormaliser.normalise("Canara", known).entityCode);
+    }
+
+    @Test
+    public void anUnrecognisedSixCharacterHeaderIsStillReportedAsACandidate() {
+        // Losing it would defeat the review bucket, which exists to put a new
+        // bank in front of a human.
+        assertEquals("NEWBNK", SenderNormaliser.normalise(
+                "NEWBNK", SenderLookup.of("AXISBK")).entityCode);
+    }
 }

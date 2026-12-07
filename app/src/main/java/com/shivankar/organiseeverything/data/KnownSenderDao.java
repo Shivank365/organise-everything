@@ -20,6 +20,9 @@ public interface KnownSenderDao {
     @Query("SELECT entityCode FROM known_senders WHERE transactional = 1")
     List<String> transactionalCodes();
 
+    @Query("SELECT * FROM known_senders WHERE transactional = 1")
+    List<KnownSender> transactionalSenders();
+
     @Query("SELECT * FROM known_senders WHERE entityCode = :entityCode")
     KnownSender findByCode(String entityCode);
 

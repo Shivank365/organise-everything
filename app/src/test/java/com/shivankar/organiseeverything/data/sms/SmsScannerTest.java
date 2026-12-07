@@ -353,4 +353,95 @@ public class SmsScannerTest {
 
         assertEquals(first, scanState.get().lastScannedAt);
     }
+
+    // ---- Phase 8: every family, end to end ------------------------------
+
+    private static final String CANARA = "Canara Bank";
+    private static final String HSBC = "JM-HSBCIN-S";
+
+    /** The full registry, including the alias that makes Canara reachable. */
+    private SmsScanner everyBank() {
+        return new SmsScanner(
+                new MessageFilter(SenderLookup.withAliases(
+                        java.util.Arrays.asList("AXISBK", "CANBNK", "HDFCBK", "HSBCIN"),
+                        java.util.Collections.singletonMap("CANARA BANK", "CANBNK"))),
+                ParserRegistry.withDefaults(),
+                expenses, reviews, scanState, IST);
+    }
+
+    @Test
+    public void everyKnownBankIsParsedAndNothingIsLeftForReview() {
+        // The phase's exit criterion: once the families exist, a known sender
+        // must never reach the review bucket. The bucket then stops being
+        // noise and starts being an alarm.
+        ScanResult result = everyBank().process(inbox(
+                row(1, AXIS, 1_765_000_000_000L, DEBIT_BODY),
+                row(2, AXIS, 1_765_000_001_000L,
+                        "Spent Card no. XX7310 INR 1,499.00 03-12-26 18:40:11 EXAMPLE STORE "
+                                + "Avl Lmt INR 1,20,000.00"),
+                row(3, CANARA, 1_765_000_002_000L,
+                        "Dear Customer, Acct XXX318 Dr. INR 2,640.00 on 05/11/26 to "
+                                + "EXAMPLE PAYEE; UPI: 663014529877; "
+                                + "Bal INR 2,13,905.44-CanaraBank"),
+                row(4, HDFC, 1_765_000_003_000L,
+                        "Rs.187 spent on HDFC Bank Card x9034 at EXAMPLE MART "
+                                + "on 2026-11-05:14:22:09.Not U? Call 18000000000"),
+                row(5, HSBC, 1_765_000_004_000L,
+                        "HSBC: Rs 418.65 spent on your HSBC Credit Card ending 4417 "
+                                + "at EXAMPLE DINER on 03 Dec 2026 through UPI: 551204338192.")));
+
+        assertEquals(5, result.scanned);
+        assertEquals(5, result.stored);
+        assertEquals("no known sender may land in review", 0, result.reviewed);
+        assertEquals(0, result.discarded);
+        assertEquals(5, expenses.count());
+        assertEquals(0, reviews.getAllOnce().size());
+    }
+
+    @Test
+    public void aCanaraAlertIsAcceptedFromItsUnstructuredHeader() {
+        // "Canara Bank" carries no entity code at all. Without the alias this
+        // message is an unknown sender and never becomes an expense.
+        everyBank().process(inbox(row(1, CANARA, 1_765_000_000_000L,
+                "Dear Customer, Acct XXX318 credited with INR 75,000.00 on 01/11/26 "
+                        + "from EXAMPLE SENDER; UPI:441209887766; "
+                        + "Bal INR 2,88,905.44-CanaraBank")));
+
+        List<com.shivankar.organiseeverything.data.Expense> all = expenses.getAllOnce();
+        assertEquals(1, all.size());
+        assertEquals("CANBNK", all.get(0).entityCode);
+        assertEquals(Direction.CREDIT, all.get(0).direction);
+        assertEquals(7500000L, all.get(0).amountPaise);
+    }
+
+    @Test
+    public void theSameAxisSenderProducesTwoDifferentFamilies() {
+        everyBank().process(inbox(
+                row(1, AXIS, 1_765_000_000_000L, DEBIT_BODY),
+                row(2, AXIS, 1_765_000_001_000L,
+                        "Spent Card no. XX7310 INR 1,499.00 03-12-26 18:40:11 EXAMPLE STORE")));
+
+        java.util.Set<String> families = new java.util.HashSet<>();
+        for (com.shivankar.organiseeverything.data.Expense e : expenses.getAllOnce()) {
+            families.add(e.family);
+        }
+        assertEquals(new java.util.HashSet<>(java.util.Arrays.asList(
+                "AXIS_ACCOUNT", "AXIS_CARD")), families);
+    }
+
+    @Test
+    public void aCanaraDebitAndCreditForOneTransferStayTwoRows() {
+        // The transfer pair, now that the other leg has a parser. Phase 9
+        // decides what to do with them; Phase 8 only has to keep both.
+        everyBank().process(inbox(
+                row(1, AXIS, 1_765_000_000_000L,
+                        "INR 5,000.00 debited from A/c no. XX4903 on 05-11-26, 10:02:11 "
+                                + "UPI/P2A/663014529877/EXAMPLE SELF"),
+                row(2, CANARA, 1_765_000_001_000L,
+                        "Dear Customer, Acct XXX318 credited with INR 5,000.00 on 05/11/26 "
+                                + "from EXAMPLE SELF; UPI:663014529877; "
+                                + "Bal INR 2,18,905.44-CanaraBank")));
+
+        assertEquals(2, expenses.count());
+    }
 }

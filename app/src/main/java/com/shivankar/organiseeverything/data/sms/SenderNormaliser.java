@@ -6,6 +6,7 @@ import androidx.annotation.Nullable;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Locale;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -38,6 +39,12 @@ public final class SenderNormaliser {
         return normalise(rawSender, Collections.emptySet());
     }
 
+    @NonNull
+    public static NormalisedSender normalise(@Nullable String rawSender,
+                                             @NonNull SenderLookup known) {
+        return normalise(rawSender, known.matchTokens());
+    }
+
     /**
      * @param knownCodes entity codes to fall back on when the header carries
      *                   no recognisable structure, as a substring match.
@@ -45,6 +52,18 @@ public final class SenderNormaliser {
     @NonNull
     public static NormalisedSender normalise(@Nullable String rawSender,
                                              @NonNull Collection<String> knownCodes) {
+        return normalise(rawSender, SenderLookup.of(knownCodes).matchTokens());
+    }
+
+    /**
+     * @param matchTokens upper-case header text to fall back on when the
+     *                    header carries no recognisable structure, mapped to
+     *                    the entity code it means. Iteration order decides
+     *                    which token wins, so the caller orders it.
+     */
+    @NonNull
+    private static NormalisedSender normalise(@Nullable String rawSender,
+                                              @NonNull Map<String, String> matchTokens) {
         String raw = rawSender == null ? "" : rawSender.trim();
         if (raw.isEmpty()) {
             return new NormalisedSender("", null, null, null);
@@ -56,21 +75,27 @@ public final class SenderNormaliser {
                     upper(dlt.group(1)), upper(dlt.group(2)), upper(dlt.group(3)));
         }
 
+        // Text we recognise comes before the bare-code guess, and not after.
+        // "Canara" is six letters long: read as a bare entity code it becomes
+        // CANARA, which no registry contains, and the alias that would have
+        // resolved it to CANBNK never gets asked. A header we can identify
+        // outranks one we are only guessing the shape of.
+        String haystack = raw.toUpperCase(Locale.ROOT);
+        for (Map.Entry<String, String> token : matchTokens.entrySet()) {
+            if (haystack.contains(token.getKey())) {
+                return new NormalisedSender(raw, null, token.getValue(),
+                        trailingSuffix(haystack));
+            }
+        }
+
+        // An unrecognised six-character header is still reported as a
+        // candidate entity code: that is what puts a new bank in front of a
+        // human in the review list instead of losing it.
         Matcher bare = BARE.matcher(raw);
         if (bare.matches()) {
             return new NormalisedSender(raw, null, upper(bare.group(1)), null);
         }
 
-        // Anything else: look for a code we already know inside the header.
-        // This catches the shapes the DLT pattern does not cover without
-        // inventing entity codes that no bank uses.
-        String haystack = raw.toUpperCase(Locale.ROOT);
-        for (String code : knownCodes) {
-            if (code != null && haystack.contains(code.toUpperCase(Locale.ROOT))) {
-                return new NormalisedSender(raw, null, code.toUpperCase(Locale.ROOT),
-                        trailingSuffix(haystack));
-            }
-        }
         return new NormalisedSender(raw, null, null, trailingSuffix(haystack));
     }
 

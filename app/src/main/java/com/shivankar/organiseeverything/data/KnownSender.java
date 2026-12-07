@@ -26,6 +26,18 @@ public class KnownSender {
     @NonNull
     public String family = "";
 
+    /**
+     * Header text that also identifies this bank, comma separated, upper case.
+     *
+     * <p>Not every bank sends over DLT. Canara's alerts arrive from a header
+     * reading "Canara Bank": no route, no suffix, no six-character entity
+     * code to find. Matching on the entity code alone would drop every Canara
+     * transaction on the floor, so a sender may carry alias text that is
+     * matched against the raw header when the structured patterns fail.
+     */
+    @NonNull
+    public String aliases = "";
+
     /** False parks a sender in the registry without trusting its messages. */
     public boolean transactional = true;
 
@@ -40,10 +52,21 @@ public class KnownSender {
                                  @NonNull String family,
                                  boolean transactional,
                                  long addedAt) {
+        return of(entityCode, bankName, family, "", transactional, addedAt);
+    }
+
+    @NonNull
+    public static KnownSender of(@NonNull String entityCode,
+                                 @NonNull String bankName,
+                                 @NonNull String family,
+                                 @NonNull String aliases,
+                                 boolean transactional,
+                                 long addedAt) {
         KnownSender sender = new KnownSender();
         sender.entityCode = entityCode;
         sender.bankName = bankName;
         sender.family = family;
+        sender.aliases = aliases;
         sender.transactional = transactional;
         sender.addedAt = addedAt;
         return sender;

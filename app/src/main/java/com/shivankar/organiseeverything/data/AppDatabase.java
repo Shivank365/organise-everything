@@ -23,7 +23,7 @@ import androidx.room.TypeConverters;
                 ReviewItem.class,
                 ScanState.class
         },
-        version = 4,
+        version = 5,
         exportSchema = false)
 @TypeConverters(Converters.class)
 public abstract class AppDatabase extends RoomDatabase {

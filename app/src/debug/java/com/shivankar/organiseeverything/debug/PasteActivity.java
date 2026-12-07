@@ -13,6 +13,8 @@ import com.shivankar.organiseeverything.data.KnownSender;
 import com.shivankar.organiseeverything.data.SenderRegistry;
 import com.shivankar.organiseeverything.data.parse.DateParser;
 import com.shivankar.organiseeverything.data.parse.MoneyParser;
+import com.shivankar.organiseeverything.data.parse.ParsedTransaction;
+import com.shivankar.organiseeverything.data.parse.ParserRegistry;
 import com.shivankar.organiseeverything.data.sms.FilterDecision;
 import com.shivankar.organiseeverything.data.sms.MessageFilter;
 import com.shivankar.organiseeverything.data.sms.SenderLookup;
@@ -71,9 +73,13 @@ public class PasteActivity extends AppCompatActivity {
             FilterDecision decision = new MessageFilter(lookup).decide(sender, body);
             OptionalLong amount = MoneyParser.findFirstPaise(body);
             Optional<LocalDateTime> when = DateParser.findFirst(body);
+            // The real registry, so this screen replays a message through the
+            // same parsers the scanner uses rather than an approximation.
+            Optional<ParsedTransaction> parsed =
+                    ParserRegistry.withDefaults().parse(decision.sender.entityCode, body);
             List<KnownSender> known = registry.all();
 
-            String report = report(decision, amount, when, known, lookup);
+            String report = report(decision, amount, when, parsed, known, lookup);
             String candidate = decision.sender.entityCode;
             boolean offerToAdd = candidate != null && !lookup.isKnown(candidate);
 
@@ -94,6 +100,7 @@ public class PasteActivity extends AppCompatActivity {
     private static String report(@NonNull FilterDecision decision,
                                  @NonNull OptionalLong amount,
                                  @NonNull Optional<LocalDateTime> when,
+                                 @NonNull Optional<ParsedTransaction> parsed,
                                  @NonNull List<KnownSender> known,
                                  @NonNull SenderLookup lookup) {
         StringBuilder out = new StringBuilder();
@@ -120,10 +127,27 @@ public class PasteActivity extends AppCompatActivity {
                 .append(when.isPresent() ? when.get().toString() : "-")
                 .append('\n');
 
+        out.append("\nPARSER\n");
+        if (parsed.isPresent()) {
+            ParsedTransaction t = parsed.get();
+            out.append("  family   : ").append(t.family).append('\n');
+            out.append("  direction: ").append(t.direction).append('\n');
+            out.append("  amount   : ").append(MoneyParser.format(t.amountPaise)).append('\n');
+            out.append("  account  : ").append(orDash(t.accountMask)).append('\n');
+            out.append("  party    : ").append(orDash(t.counterparty)).append('\n');
+            out.append("  reference: ").append(orDash(t.reference)).append('\n');
+            out.append("  body time: ")
+                    .append(t.bodyTimestamp == null ? "-" : t.bodyTimestamp.toString())
+                    .append('\n');
+        } else {
+            out.append("  no parser matched -> this message would go to review\n");
+        }
+
         out.append("\nREGISTRY (").append(known.size()).append(")\n");
         for (KnownSender sender : known) {
             out.append("  ").append(sender.entityCode)
                     .append("  ").append(sender.bankName)
+                    .append(sender.aliases.isEmpty() ? "" : "  alias: " + sender.aliases)
                     .append(sender.transactional ? "" : "  [not trusted]")
                     .append('\n');
         }

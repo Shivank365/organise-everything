@@ -49,9 +49,22 @@ public class ParserRegistry {
         return Optional.empty();
     }
 
-    /** Everything built so far. One family today; five more to come. */
+    /**
+     * Every family built so far.
+     *
+     * <p>AXISBK carries two of them. The card parser is tried first because it
+     * demands a card marker and so cannot claim an account message, while the
+     * account parser refuses any body carrying one: the two are mutually
+     * exclusive by construction rather than by ordering, and the order is here
+     * only to make the common case cheap.
+     */
     @NonNull
     public static ParserRegistry withDefaults() {
-        return new ParserRegistry().register("AXISBK", new AxisAccountParser());
+        return new ParserRegistry()
+                .register("AXISBK", new AxisCardParser())
+                .register("AXISBK", new AxisAccountParser())
+                .register("CANBNK", new CanaraParser())
+                .register("HDFCBK", new HdfcCardParser())
+                .register("HSBCIN", new HsbcCardParser());
     }
 }

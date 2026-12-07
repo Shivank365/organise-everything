@@ -44,11 +44,15 @@ public final class DateParser {
             dayFirst("d-MMM-", false),   // 06-Dec-2026
             dayFirst("d MMM ", true),    // 06 Dec 26
             dayFirst("d MMM ", false),   // 06 Dec 2026
+            isoDateColonTime(),          // 2026-11-20:17:16:13
             isoDate());                  // 2026-12-06
 
     /** Candidate substrings worth attempting, so findFirst is not O(formats x positions). */
     private static final Pattern CANDIDATE = Pattern.compile(
-            "\\d{4}-\\d{2}-\\d{2}"
+            // The colon-time form comes first: alternation is ordered, and the
+            // bare ISO date would otherwise match and throw the time away.
+            "\\d{4}-\\d{2}-\\d{2}:\\d{1,2}:\\d{2}(?::\\d{2})?"
+                    + "|\\d{4}-\\d{2}-\\d{2}"
                     + "|\\d{1,2}[-/]\\d{1,2}[-/]\\d{2,4}(?:,?\\s+\\d{1,2}:\\d{2}(?::\\d{2})?)?"
                     + "|\\d{1,2}[- ][A-Za-z]{3}[- ]\\d{2,4}(?:,?\\s+\\d{1,2}:\\d{2}(?::\\d{2})?)?");
 
@@ -63,6 +67,28 @@ public final class DateParser {
             builder.appendPattern("uuuu");
         }
         return withOptionalTime(builder);
+    }
+
+    /**
+     * HDFC's card alerts write the whole stamp as
+     * {@code 2026-11-20:17:16:13}: an ISO date, then a colon where every other
+     * bank puts a space. Given its own formatter rather than making the
+     * separator optional everywhere, which would let a date and a time run
+     * together with nothing between them.
+     */
+    @NonNull
+    private static DateTimeFormatter isoDateColonTime() {
+        return new DateTimeFormatterBuilder()
+                .parseCaseInsensitive()
+                .appendPattern("uuuu-MM-dd")
+                .appendLiteral(':')
+                .appendPattern("H:mm")
+                .optionalStart()
+                .appendLiteral(':')
+                .appendPattern("ss")
+                .optionalEnd()
+                .toFormatter(Locale.ENGLISH)
+                .withResolverStyle(ResolverStyle.STRICT);
     }
 
     @NonNull

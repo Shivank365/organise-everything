@@ -188,4 +188,27 @@ public class DateParserTest {
     public void aStrayCommaWithoutATimeIsStillRejected() {
         rejected("06-12-26,");
     }
+
+    @Test
+    public void readsHdfcsRunTogetherDateAndTime() {
+        assertEquals(LocalDateTime.of(2026, 11, 5, 14, 22, 9),
+                DateParser.dateTime("2026-11-05:14:22:09").get());
+    }
+
+    @Test
+    public void findsHdfcsRunTogetherStampInsideAMessage() {
+        // The bare ISO date would match first and throw the time away, so the
+        // candidate pattern has to offer this form before the short one.
+        assertEquals(LocalDateTime.of(2026, 11, 5, 14, 22, 9),
+                DateParser.findFirst(
+                        "Rs.187 spent on HDFC Bank Card x9034 at EXAMPLE MART "
+                                + "on 2026-11-05:14:22:09.Not U? Call 18000000000").get());
+    }
+
+    @Test
+    public void aDateAndATimeStillCannotRunTogetherWithNothingBetween() {
+        // Giving HDFC its own formatter rather than making the separator
+        // optional everywhere is what keeps this nonsense rejected.
+        assertFalse(DateParser.dateTime("06-12-2621:03").isPresent());
+    }
 }
