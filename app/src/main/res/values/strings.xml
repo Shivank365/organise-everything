@@ -7,5 +7,11 @@
 
     <string name="placeholder_expenses">Expenses</string>
     <string name="placeholder_today">Today</string>
-    <string name="placeholder_todo">To-do</string>
+
+    <string name="todo_add">Add to-do</string>
+    <string name="todo_edit">Edit to-do</string>
+    <string name="todo_hint">What needs doing?</string>
+    <string name="todo_save">Save</string>
+    <string name="todo_delete">Delete</string>
+    <string name="todo_empty">Nothing to do yet.\nTap + to add something.</string>
 </resources>

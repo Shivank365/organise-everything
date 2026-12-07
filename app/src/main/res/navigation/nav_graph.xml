@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <navigation xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/nav_graph"
     app:startDestination="@id/expensesFragment">
 
@@ -8,17 +9,18 @@
         android:id="@+id/expensesFragment"
         android:name="com.shivankar.organiseeverything.ui.expenses.ExpensesFragment"
         android:label="@string/tab_expenses"
-        tools:layout="@layout/fragment_placeholder"
-        xmlns:tools="http://schemas.android.com/tools" />
+        tools:layout="@layout/fragment_placeholder" />
 
     <fragment
         android:id="@+id/todayFragment"
         android:name="com.shivankar.organiseeverything.ui.today.TodayFragment"
-        android:label="@string/tab_today" />
+        android:label="@string/tab_today"
+        tools:layout="@layout/fragment_placeholder" />
 
     <fragment
         android:id="@+id/todoFragment"
         android:name="com.shivankar.organiseeverything.ui.todo.TodoFragment"
-        android:label="@string/tab_todo" />
+        android:label="@string/tab_todo"
+        tools:layout="@layout/fragment_todo" />
 
 </navigation>

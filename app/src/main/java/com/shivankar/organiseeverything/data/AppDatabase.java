@@ -1,0 +1,39 @@
+package com.shivankar.organiseeverything.data;
+
+import android.content.Context;
+
+import androidx.annotation.NonNull;
+import androidx.room.Database;
+import androidx.room.Room;
+import androidx.room.RoomDatabase;
+
+/**
+ * The single on-device database. Nothing in here ever leaves the phone: the
+ * app declares no INTERNET permission and backup is disabled.
+ *
+ * <p>Destructive migration is deliberate while the schema is still moving —
+ * see the plan. Revisit before the schema is worth preserving.
+ */
+@Database(entities = {TodoItem.class}, version = 1, exportSchema = false)
+public abstract class AppDatabase extends RoomDatabase {
+
+    private static final String NAME = "organise-everything.db";
+
+    public abstract TodoDao todoDao();
+
+    private static volatile AppDatabase instance;
+
+    public static AppDatabase get(@NonNull Context context) {
+        if (instance == null) {
+            synchronized (AppDatabase.class) {
+                if (instance == null) {
+                    instance = Room.databaseBuilder(
+                                    context.getApplicationContext(), AppDatabase.class, NAME)
+                            .fallbackToDestructiveMigration()
+                            .build();
+                }
+            }
+        }
+        return instance;
+    }
+}
