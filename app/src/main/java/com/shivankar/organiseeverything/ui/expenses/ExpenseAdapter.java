@@ -2,9 +2,11 @@ package com.shivankar.organiseeverything.ui.expenses;
 
 import android.graphics.Paint;
 import android.view.LayoutInflater;
+import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
@@ -21,14 +23,27 @@ import java.util.Date;
 import java.util.Locale;
 import java.util.Objects;
 
-/** The raw list. No grouping, no categories: this is the pipeline's output. */
+/** One month's rows. Tapping one assigns its category. */
 public class ExpenseAdapter extends ListAdapter<Expense, ExpenseAdapter.Holder> {
+
+    /** What a tap on a row means. */
+    public interface OnExpenseClick {
+        void onExpenseClick(@NonNull Expense expense);
+    }
 
     private final SimpleDateFormat dayFormat =
             new SimpleDateFormat("d MMM, HH:mm", Locale.getDefault());
 
+    @Nullable
+    private final OnExpenseClick clickListener;
+
     public ExpenseAdapter() {
+        this(null);
+    }
+
+    public ExpenseAdapter(@Nullable OnExpenseClick clickListener) {
         super(DIFF);
+        this.clickListener = clickListener;
     }
 
     private static final DiffUtil.ItemCallback<Expense> DIFF =
@@ -59,7 +74,12 @@ public class ExpenseAdapter extends ListAdapter<Expense, ExpenseAdapter.Holder> 
 
     @Override
     public void onBindViewHolder(@NonNull Holder holder, int position) {
-        holder.bind(getItem(position), dayFormat);
+        Expense expense = getItem(position);
+        holder.bind(expense, dayFormat);
+        holder.itemView.setOnClickListener(clickListener == null
+                ? null
+                : v -> clickListener.onExpenseClick(expense));
+        holder.itemView.setClickable(clickListener != null);
     }
 
     static class Holder extends RecyclerView.ViewHolder {
@@ -103,6 +123,10 @@ public class ExpenseAdapter extends ListAdapter<Expense, ExpenseAdapter.Holder> 
                         .append(expense.kind == TxnKind.TRANSFER ? "transfer" : "bill payment");
             }
             binding.detail.setText(detail);
+
+            boolean hasCategory = expense.category != null && !expense.category.trim().isEmpty();
+            binding.category.setText(hasCategory ? expense.category.trim() : "");
+            binding.category.setVisibility(hasCategory ? View.VISIBLE : View.GONE);
         }
     }
 }

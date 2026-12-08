@@ -25,4 +25,16 @@
     <string name="expenses_open_settings">Open app settings</string>
     <string name="expenses_scan">Scan now</string>
     <string name="expenses_review_count">%d message(s) need review</string>
+    <string name="expenses_month_empty">Nothing recorded in %s.</string>
+    <string name="month_previous">\u2039</string>
+    <string name="month_next">\u203a</string>
+    <string name="summary_spent">%s spent</string>
+    <string name="summary_received">%s received</string>
+    <string name="summary_excluded">%1$d excluded from the total: %2$s in transfers and card bills</string>
+    <string name="summary_uncategorised">Uncategorised</string>
+    <string name="category_title">Category</string>
+    <string name="category_hint">Category, e.g. Groceries</string>
+    <string name="category_existing">Already used</string>
+    <string name="category_save">Save</string>
+    <string name="category_clear">Clear</string>
 </resources>

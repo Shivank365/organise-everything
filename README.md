@@ -120,6 +120,32 @@ that distinction protects.
 The reference strategy remains the design's main assumption, and it is still
 unproven against a real matched pair.
 
+### The month, categories and the total
+
+The Expenses tab shows one month at a time, with the month's total above the
+list and `‹ ›` to step back through earlier months. It will not step forward
+past the current month, there being nothing there to show.
+
+The total counts only rows of kind `EXPENSE`, which is how transfers and card
+bill payments stay out of it. That rule lives in one place — `MonthlySummary`,
+plain Java, summing the month's rows — rather than as a `WHERE` clause copied
+across several queries where one copy could quietly come to disagree with the
+others. The list and the total are computed from the same rows, so they cannot
+contradict each other.
+
+What was left out is shown under the total: "3 excluded from the total:
+₹13,000.00 in transfers and card bills". A total that silently ignores money
+looks exactly like a total that is wrong.
+
+Categories are free text, assigned by tapping a row. Categories already used
+are offered as chips, but typing is the interface: a category invented on the
+spot needs no setting-up step, and no database migration — which is the whole
+reason the column is not an enum. They are matched case-insensitively with
+inner whitespace collapsed, so "Groceries", "groceries " and "Groceries" are
+one category and not three, while the list still shows it spelt as it was
+first typed. Keyword rules that assign categories automatically are backlog,
+not this.
+
 ## Build
 
 ```

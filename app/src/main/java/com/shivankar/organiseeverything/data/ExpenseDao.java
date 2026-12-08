@@ -23,6 +23,30 @@ public interface ExpenseDao {
     @Query("SELECT * FROM expenses WHERE dedupeKey = :key")
     Expense findByKey(String key);
 
+    /**
+     * One month's rows, newest first. Half-open on the end so a transaction
+     * stamped at midnight on the first falls in exactly one month.
+     */
+    @Query("SELECT * FROM expenses"
+            + " WHERE occurredAt >= :fromMillis AND occurredAt < :toMillis"
+            + " ORDER BY occurredAt DESC, id DESC")
+    LiveData<List<Expense>> observeBetween(long fromMillis, long toMillis);
+
+    @Query("SELECT * FROM expenses"
+            + " WHERE occurredAt >= :fromMillis AND occurredAt < :toMillis"
+            + " ORDER BY occurredAt DESC, id DESC")
+    List<Expense> findBetween(long fromMillis, long toMillis);
+
+    /** Free text, and nullable: clearing a category is setting it to null. */
+    @Query("UPDATE expenses SET category = :category WHERE id = :id")
+    void setCategory(long id, @Nullable String category);
+
+    /** Every category the user has used, for offering on the edit dialog. */
+    @Query("SELECT DISTINCT TRIM(category) FROM expenses"
+            + " WHERE category IS NOT NULL AND TRIM(category) != ''"
+            + " ORDER BY TRIM(category) COLLATE NOCASE")
+    LiveData<List<String>> observeCategories();
+
     @Query("SELECT COUNT(*) FROM expenses")
     int count();
 

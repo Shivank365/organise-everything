@@ -83,6 +83,28 @@ public class ExpenseRepository {
         return expenses.observeAll();
     }
 
+    /** One month's rows. A new LiveData per month, which is what switchMap wants. */
+    @NonNull
+    public LiveData<List<Expense>> observeMonth(@NonNull MonthRange range) {
+        return expenses.observeBetween(range.startMillis, range.endMillis);
+    }
+
+    @NonNull
+    public LiveData<List<String>> observeCategories() {
+        return expenses.observeCategories();
+    }
+
+    /** Blank clears it: an empty category is no category, not a category named "". */
+    public void setCategory(long expenseId, @Nullable String category) {
+        String trimmed = category == null ? "" : category.trim().replaceAll("\\s+", " ");
+        io.execute(() -> expenses.setCategory(expenseId, trimmed.isEmpty() ? null : trimmed));
+    }
+
+    @NonNull
+    public ZoneId zone() {
+        return zone;
+    }
+
     public LiveData<Integer> observeReviewCount() {
         return reviews.observeUnresolvedCount();
     }
