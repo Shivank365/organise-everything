@@ -113,6 +113,20 @@ public interface ExpenseDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     long insertIgnoringDuplicate(Expense expense);
 
+    @Query("SELECT COUNT(*) FROM expenses WHERE entityCode = :entityCode")
+    int countByEntityCode(String entityCode);
+
+    /**
+     * Removes every row from one source.
+     *
+     * <p>Exists so demo data can be taken out again without touching a real
+     * row. There is deliberately no button anywhere that clears the whole
+     * table: this app is installed on a phone holding real spending, and a
+     * debug build is not a reason to put a data-destroying control next to it.
+     */
+    @Query("DELETE FROM expenses WHERE entityCode = :entityCode")
+    int deleteByEntityCode(String entityCode);
+
     @Query("DELETE FROM expenses")
     void deleteAll();
 }

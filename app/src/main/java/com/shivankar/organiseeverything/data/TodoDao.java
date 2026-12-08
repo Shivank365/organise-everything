@@ -37,6 +37,14 @@ public interface TodoDao {
     @Query("DELETE FROM todo_items WHERE id = :id")
     void deleteById(long id);
 
+    /**
+     * Removes items by exact title, which is how demo to-dos are taken out
+     * again — they carry no marker column, and adding one to the schema for a
+     * debug feature would be the wrong trade.
+     */
+    @Query("DELETE FROM todo_items WHERE title IN (:titles)")
+    int deleteByTitleIn(List<String> titles);
+
     @Query("DELETE FROM todo_items")
     void deleteAll();
 }

@@ -4,6 +4,18 @@ A single-user Android app, written in Java, that reads bank SMS on the device an
 turns them into an expense list, alongside today's calendar meetings and a to-do
 list. It runs on one phone, is installed by sideloading, and has no server.
 
+## What it looks like
+
+| Expenses | Today | To-do |
+| --- | --- | --- |
+| ![The expenses tab](docs/screenshots/expenses.png) | ![The today tab](docs/screenshots/today.png) | ![The to-do tab](docs/screenshots/todo.png) |
+
+Every figure in those three screenshots is invented. They were taken from the
+debug-only demo mode described below, on an emulator, against a database that
+has never seen a real message. The struck-through row in the first one is a
+credit-card bill payment: stored, shown, and deliberately left out of the
+month's total.
+
 ## Everything stays on the phone
 
 - **No `INTERNET` permission is declared.** The app cannot make a network call,
@@ -176,6 +188,46 @@ Debug builds install two extra launcher icons, both absent from release builds:
   and it reports what the filter decides and why, what the parsers extract,
   and whether the sender is trusted. An unrecognised sender can be added to
   the registry with one tap. Nothing pasted into it is stored.
+- **OE Demo** fills the app with invented data so it can be photographed and
+  shown to someone without a real database being opened. Details below.
+
+### Demo mode
+
+The screenshots at the top of this file exist because of a problem worth
+naming: the only way to show what the app does is to show the screen, and the
+screen is full of where the owner shops, what they earn and what they owe.
+A README is a public document. A real screenshot cannot go in one.
+
+So demo mode writes thirteen invented expenses and four to-do items, and the
+screenshots come from that. It is a debug-only screen; the entry point does
+not exist in a release build at all.
+
+Three properties make it safe to run on a phone that already holds real data:
+
+- **Every demo row carries the entity code `DEMO`.** Nothing real does, because
+  `DEMO` is not a DLT entity code any bank was ever issued.
+- **Remove deletes by that marker**, not by truncating the table. There is
+  deliberately no button anywhere in the app that clears all expenses, so a
+  mis-tap on the demo screen cannot reach a real row. To-do items have no
+  entity code, so those are deleted by their exact titles, all of which begin
+  `Demo: `.
+- **Insert is idempotent.** The rows carry fixed dedupe keys, so pressing it
+  twice stores thirteen rows and not twenty-six.
+
+The screen reports the counts after every action — total rows, of which demo,
+of which real — so the state is visible rather than assumed.
+
+The dates are generated relative to the current month rather than hardcoded,
+spread proportionally across however much of the month has elapsed. A fixed
+date would have made the screenshots stale within weeks, and clamping
+everything to today produced the first attempt's tell-tale run of seven rows
+all stamped with the same hour.
+
+One thing demo mode does not touch is the calendar. The Today tab reads the
+device calendar through the content provider and the app never writes to it,
+which is a promise worth keeping even for a screenshot. The events in the
+Today screenshot were inserted into the emulator's own calendar with `adb`,
+from outside the app.
 
 ## Licence
 
