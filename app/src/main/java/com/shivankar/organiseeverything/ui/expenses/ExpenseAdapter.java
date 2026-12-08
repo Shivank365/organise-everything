@@ -1,5 +1,6 @@
 package com.shivankar.organiseeverything.ui.expenses;
 
+import android.graphics.Paint;
 import android.view.LayoutInflater;
 import android.view.ViewGroup;
 
@@ -10,6 +11,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.shivankar.organiseeverything.R;
 import com.shivankar.organiseeverything.data.Expense;
+import com.shivankar.organiseeverything.data.TxnKind;
 import com.shivankar.organiseeverything.data.parse.Direction;
 import com.shivankar.organiseeverything.data.parse.MoneyParser;
 import com.shivankar.organiseeverything.databinding.ItemExpenseBinding;
@@ -43,7 +45,8 @@ public class ExpenseAdapter extends ListAdapter<Expense, ExpenseAdapter.Holder> 
                             && a.occurredAt == b.occurredAt
                             && Objects.equals(a.counterparty, b.counterparty)
                             && Objects.equals(a.accountMask, b.accountMask)
-                            && Objects.equals(a.category, b.category);
+                            && Objects.equals(a.category, b.category)
+                            && a.kind == b.kind;
                 }
             };
 
@@ -70,11 +73,20 @@ public class ExpenseAdapter extends ListAdapter<Expense, ExpenseAdapter.Holder> 
 
         void bind(@NonNull Expense expense, @NonNull SimpleDateFormat dayFormat) {
             boolean credit = expense.direction == Direction.CREDIT;
+            boolean counts = expense.kind == TxnKind.EXPENSE;
+
             binding.amount.setText((credit ? "+" : "−")
                     + MoneyParser.format(expense.amountPaise));
             binding.amount.setTextColor(binding.amount.getResources().getColor(
                     credit ? R.color.credit : R.color.debit,
                     binding.getRoot().getContext().getTheme()));
+
+            // A transfer stays on the list, dimmed. Hiding it would leave the
+            // user unable to see that the app had decided to ignore money.
+            binding.amount.setAlpha(counts ? 1f : 0.4f);
+            binding.amount.setPaintFlags(counts
+                    ? binding.amount.getPaintFlags() & ~Paint.STRIKE_THRU_TEXT_FLAG
+                    : binding.amount.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
 
             String who = expense.counterparty == null || expense.counterparty.trim().isEmpty()
                     ? expense.entityCode
@@ -86,6 +98,10 @@ public class ExpenseAdapter extends ListAdapter<Expense, ExpenseAdapter.Holder> 
                 detail.append(" · ").append(expense.accountMask);
             }
             detail.append(" · ").append(expense.entityCode);
+            if (!counts) {
+                detail.append(" · ")
+                        .append(expense.kind == TxnKind.TRANSFER ? "transfer" : "bill payment");
+            }
             binding.detail.setText(detail);
         }
     }

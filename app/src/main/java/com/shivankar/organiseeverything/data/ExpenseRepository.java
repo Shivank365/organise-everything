@@ -12,6 +12,9 @@ import com.shivankar.organiseeverything.data.parse.ParserRegistry;
 import com.shivankar.organiseeverything.data.sms.MessageFilter;
 import com.shivankar.organiseeverything.data.sms.ScanResult;
 import com.shivankar.organiseeverything.data.sms.SmsScanner;
+import com.shivankar.organiseeverything.data.transfer.DaoExpenseLookup;
+import com.shivankar.organiseeverything.data.transfer.TransferClassifier;
+import com.shivankar.organiseeverything.data.transfer.TransferRules;
 
 import java.time.ZoneId;
 import java.util.List;
@@ -31,6 +34,7 @@ public class ExpenseRepository {
     private final ReviewItemDao reviews;
     private final ScanStateDao scanState;
     private final SenderRegistry senders;
+    private final AccountRegistry myAccounts;
     private final ContentResolver resolver;
     private final ZoneId zone;
     private final Executor io;
@@ -48,6 +52,7 @@ public class ExpenseRepository {
         this.reviews = db.reviewItemDao();
         this.scanState = db.scanStateDao();
         this.senders = new SenderRegistry(db.knownSenderDao());
+        this.myAccounts = new AccountRegistry(db.myAccountDao(), db.appSettingDao());
         this.resolver = context.getContentResolver();
         this.zone = ZoneId.systemDefault();
         this.io = service;
@@ -59,6 +64,7 @@ public class ExpenseRepository {
                              @NonNull ReviewItemDao reviews,
                              @NonNull ScanStateDao scanState,
                              @NonNull SenderRegistry senders,
+                             @NonNull AccountRegistry myAccounts,
                              @NonNull ContentResolver resolver,
                              @NonNull ZoneId zone,
                              @NonNull Executor io) {
@@ -66,6 +72,7 @@ public class ExpenseRepository {
         this.reviews = reviews;
         this.scanState = scanState;
         this.senders = senders;
+        this.myAccounts = myAccounts;
         this.resolver = resolver;
         this.zone = zone;
         this.io = io;
@@ -95,19 +102,27 @@ public class ExpenseRepository {
             long now = System.currentTimeMillis();
             senders.ensureSeeded(now);
 
-            // Built fresh each scan, so a sender added since the last one is
-            // picked up without restarting the app.
+            // Built fresh each scan, so a sender or an account added since the
+            // last one is picked up without restarting the app.
+            TransferRules rules = myAccounts.snapshot();
             SmsScanner scanner = new SmsScanner(
                     new MessageFilter(senders.snapshot()),
                     ParserRegistry.withDefaults(),
                     expenses,
                     reviews,
                     scanState,
-                    zone);
+                    zone,
+                    new TransferClassifier(rules, new DaoExpenseLookup(expenses)));
 
             ScanResult result = scanner.scanUpTo(resolver, now);
             lastScan.postValue(result.toString());
         });
+    }
+
+    /** The user's own accounts, for the debug screen to edit. */
+    @NonNull
+    public AccountRegistry accounts() {
+        return myAccounts;
     }
 
     public void shutdown() {

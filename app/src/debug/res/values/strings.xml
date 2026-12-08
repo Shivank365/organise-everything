@@ -10,4 +10,13 @@
     <string name="paste_run">Run the filter</string>
     <string name="paste_clear">Clear</string>
     <string name="paste_add_sender">Add to known senders</string>
+
+    <string name="accounts_heading">My accounts and cards</string>
+    <string name="accounts_note">Stays on this phone. Nothing here is in the source code, and transfer detection does nothing until it is filled in.</string>
+    <string name="accounts_mask_hint">Mask, e.g. XX4903</string>
+    <string name="accounts_label_hint">Label, e.g. Axis savings</string>
+    <string name="accounts_is_card">Credit card</string>
+    <string name="accounts_add">Add account</string>
+    <string name="accounts_self_name_hint">Name on the account</string>
+    <string name="accounts_save_name">Save name</string>
 </resources>

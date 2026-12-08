@@ -89,4 +89,24 @@ public class AxisCardParserTest {
         assertFalse(parser.parse(null).isPresent());
         assertFalse(parser.parse("").isPresent());
     }
+
+    @Test
+    public void refusesAnAccountDebitThatNamesACard() {
+        // A bill payment: the money left the account, so this is the account
+        // parser's message even though a card mask appears in it. Claiming it
+        // here booked the card's mask instead of the account's, and a bill
+        // payment cannot be recognised without the account it was paid from.
+        String body = "INR 8,000.00 debited from A/c no. XX4903 on 05-11-26, 11:30:00 "
+                + "UPI/P2A/999888777666/Payment to card XX7310. Avl Bal INR 4,500.00";
+
+        assertFalse(new AxisCardParser().parse(body).isPresent());
+    }
+
+    @Test
+    public void stillClaimsAnOrdinaryCardSpend() {
+        String body = "INR 1,499.00 spent on Axis Bank Card no. XX7310 at EXAMPLE STORE "
+                + "on 03-12-26. Not you? SMS BLOCK 7310";
+
+        assertTrue(new AxisCardParser().parse(body).isPresent());
+    }
 }

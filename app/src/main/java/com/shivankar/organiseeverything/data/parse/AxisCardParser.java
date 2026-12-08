@@ -37,6 +37,20 @@ public class AxisCardParser implements BankParser {
     private static final Pattern CARD_MARKER = Pattern.compile(
             "\\bcard\\s*(?:no\\.?)?\\s*:?\\s*([Xx]{2,4}\\d{3,4})", FLAGS);
 
+    /**
+     * An account message, even one that names a card.
+     *
+     * <p>The two Axis parsers have to exclude each other, and until this
+     * existed only one side did. A debit from the account that settles a card
+     * reads "debited from A/c no. ... to card XX...": the card marker here is
+     * loose enough to match that "card XX...", this parser is tried first, and
+     * so the bill payment was being booked as a card spend — with the card's
+     * mask instead of the account's, which is also what transfer detection
+     * needs to recognise a bill payment. The money left the account, so the
+     * account parser owns the message.
+     */
+    private static final Pattern ACCOUNT_MARKER = Pattern.compile("\\bA/c\\s*no\\.?", FLAGS);
+
     /** "Spent Card no. XX7310 INR 1,499.00" */
     private static final Pattern VERB_THEN_AMOUNT = Pattern.compile(
             "\\b(spent|debited)\\b[^\\n]{0,60}?" + MoneyParser.CURRENCY_REGEX
@@ -60,6 +74,10 @@ public class AxisCardParser implements BankParser {
     @Override
     public Optional<ParsedTransaction> parse(@Nullable String body) {
         if (body == null || body.isEmpty()) {
+            return Optional.empty();
+        }
+
+        if (ACCOUNT_MARKER.matcher(body).find()) {
             return Optional.empty();
         }
 

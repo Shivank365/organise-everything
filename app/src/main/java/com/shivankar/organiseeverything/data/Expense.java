@@ -50,4 +50,19 @@ public class Expense {
     /** Free text, assigned later. An enum would force a migration per category. */
     @Nullable
     public String category;
+
+    /**
+     * Spending, or money moving inside the household. Only {@link TxnKind#EXPENSE}
+     * counts towards a total.
+     */
+    @NonNull
+    public TxnKind kind = TxnKind.EXPENSE;
+
+    /** Why it was classified that way, in plain words, so a wrong match can be read. */
+    @Nullable
+    public String transferReason;
+
+    /** The row holding the other leg of a transfer, where one was found. */
+    @Nullable
+    public Long matchedExpenseId;
 }

@@ -18,4 +18,16 @@ public final class Converters {
     public static Direction toDirection(@Nullable String name) {
         return name == null ? null : Direction.valueOf(name);
     }
+
+    @TypeConverter
+    @Nullable
+    public static String fromTxnKind(@Nullable TxnKind kind) {
+        return kind == null ? null : kind.name();
+    }
+
+    @TypeConverter
+    @Nullable
+    public static TxnKind toTxnKind(@Nullable String name) {
+        return name == null ? null : TxnKind.valueOf(name);
+    }
 }

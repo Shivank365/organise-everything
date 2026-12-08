@@ -15,10 +15,17 @@ import com.shivankar.organiseeverything.data.ReviewItem;
 import com.shivankar.organiseeverything.data.ReviewItemDao;
 import com.shivankar.organiseeverything.data.ScanState;
 import com.shivankar.organiseeverything.data.ScanStateDao;
+import com.shivankar.organiseeverything.data.TxnKind;
 import com.shivankar.organiseeverything.data.parse.ParsedTransaction;
 import com.shivankar.organiseeverything.data.parse.ParserRegistry;
+import com.shivankar.organiseeverything.data.transfer.Classification;
+import com.shivankar.organiseeverything.data.transfer.ExpenseLookup;
+import com.shivankar.organiseeverything.data.transfer.TransferClassifier;
+import com.shivankar.organiseeverything.data.transfer.TransferRules;
 
 import java.time.ZoneId;
+import java.util.Collections;
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 
@@ -72,20 +79,55 @@ public class SmsScanner {
     private final ReviewItemDao reviews;
     private final ScanStateDao scanState;
     private final ZoneId zone;
+    private final TransferClassifier transfers;
 
+    /**
+     * Without a classifier nothing is treated as a transfer, which is the
+     * right behaviour before the user has registered an account.
+     */
     public SmsScanner(@NonNull MessageFilter filter,
                       @NonNull ParserRegistry parsers,
                       @NonNull ExpenseDao expenses,
                       @NonNull ReviewItemDao reviews,
                       @NonNull ScanStateDao scanState,
                       @NonNull ZoneId zone) {
+        this(filter, parsers, expenses, reviews, scanState, zone,
+                new TransferClassifier(TransferRules.empty(), EMPTY_LOOKUP));
+    }
+
+    public SmsScanner(@NonNull MessageFilter filter,
+                      @NonNull ParserRegistry parsers,
+                      @NonNull ExpenseDao expenses,
+                      @NonNull ReviewItemDao reviews,
+                      @NonNull ScanStateDao scanState,
+                      @NonNull ZoneId zone,
+                      @NonNull TransferClassifier transfers) {
         this.filter = filter;
         this.parsers = parsers;
         this.expenses = expenses;
         this.reviews = reviews;
         this.scanState = scanState;
         this.zone = zone;
+        this.transfers = transfers;
     }
+
+    /** Sees nothing, so it matches nothing. */
+    private static final ExpenseLookup EMPTY_LOOKUP = new ExpenseLookup() {
+        @NonNull
+        @Override
+        public List<Expense> byReference(@NonNull String reference) {
+            return Collections.emptyList();
+        }
+
+        @NonNull
+        @Override
+        public List<Expense> inWindow(long amountPaise,
+                                      @NonNull com.shivankar.organiseeverything.data.parse.Direction direction,
+                                      long fromMillis,
+                                      long toMillis) {
+            return Collections.emptyList();
+        }
+    };
 
     /** Scans everything newer than the watermark and up to {@code now}. */
     @NonNull
@@ -206,10 +248,32 @@ public class SmsScanner {
         expense.entityCode = decision.sender.entityCode == null ? "" : decision.sender.entityCode;
         expense.family = parsed.family;
 
-        if (expenses.insertIgnoringDuplicate(expense) == -1L) {
+        Classification classification = transfers.classify(parsed, receivedAt);
+        expense.kind = classification.kind;
+        expense.transferReason = classification.reason;
+        expense.matchedExpenseId = classification.matchedExpenseId;
+
+        long id = expenses.insertIgnoringDuplicate(expense);
+        if (id == -1L) {
             result.duplicates++;
-        } else {
-            result.stored++;
+            return;
+        }
+        result.stored++;
+        if (!classification.countsAsSpending()) {
+            result.excluded++;
+        }
+
+        if (classification.kind == TxnKind.TRANSFER
+                && classification.matchedExpenseId != null) {
+            // The other leg was stored on an earlier scan as an ordinary
+            // expense. Marking only this one would leave a total counting half
+            // the transfer, which is the whole bug this phase exists to kill.
+            // Both rows changed, so both are counted.
+            result.excluded += expenses.markKindIfSpending(
+                    classification.matchedExpenseId,
+                    TxnKind.TRANSFER,
+                    classification.reason,
+                    id);
         }
     }
 

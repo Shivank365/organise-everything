@@ -8,8 +8,10 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.shivankar.organiseeverything.data.AccountRegistry;
 import com.shivankar.organiseeverything.data.AppDatabase;
 import com.shivankar.organiseeverything.data.KnownSender;
+import com.shivankar.organiseeverything.data.MyAccount;
 import com.shivankar.organiseeverything.data.SenderRegistry;
 import com.shivankar.organiseeverything.data.parse.DateParser;
 import com.shivankar.organiseeverything.data.parse.MoneyParser;
@@ -18,6 +20,9 @@ import com.shivankar.organiseeverything.data.parse.ParserRegistry;
 import com.shivankar.organiseeverything.data.sms.FilterDecision;
 import com.shivankar.organiseeverything.data.sms.MessageFilter;
 import com.shivankar.organiseeverything.data.sms.SenderLookup;
+import com.shivankar.organiseeverything.data.transfer.Classification;
+import com.shivankar.organiseeverything.data.transfer.DaoExpenseLookup;
+import com.shivankar.organiseeverything.data.transfer.TransferClassifier;
 import com.shivankar.organiseeverything.databinding.ActivityPasteBinding;
 
 import java.time.LocalDateTime;
@@ -45,6 +50,7 @@ public class PasteActivity extends AppCompatActivity {
     private final ExecutorService io = Executors.newSingleThreadExecutor();
 
     private SenderRegistry registry;
+    private AccountRegistry accounts;
 
     /** Set when the last run found a code the registry does not hold. */
     @Nullable
@@ -56,12 +62,22 @@ public class PasteActivity extends AppCompatActivity {
         binding = ActivityPasteBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
 
-        registry = new SenderRegistry(AppDatabase.get(this).knownSenderDao());
-        io.execute(() -> registry.ensureSeeded(System.currentTimeMillis()));
+        AppDatabase db = AppDatabase.get(this);
+        registry = new SenderRegistry(db.knownSenderDao());
+        accounts = new AccountRegistry(db.myAccountDao(), db.appSettingDao());
+        io.execute(() -> {
+            registry.ensureSeeded(System.currentTimeMillis());
+            String name = accounts.selfName();
+            if (name != null) {
+                runOnUiThread(() -> binding.selfName.setText(name));
+            }
+        });
 
         binding.run.setOnClickListener(v -> run());
         binding.clear.setOnClickListener(v -> clear());
         binding.addSender.setOnClickListener(v -> addUnknownSender());
+        binding.addAccount.setOnClickListener(v -> addAccount());
+        binding.saveSelfName.setOnClickListener(v -> saveSelfName());
     }
 
     private void run() {
@@ -79,7 +95,17 @@ public class PasteActivity extends AppCompatActivity {
                     ParserRegistry.withDefaults().parse(decision.sender.entityCode, body);
             List<KnownSender> known = registry.all();
 
-            String report = report(decision, amount, when, parsed, known, lookup);
+            // Rebuilt each run so an account added a moment ago is in force.
+            TransferClassifier fresh = new TransferClassifier(
+                    accounts.snapshot(),
+                    new DaoExpenseLookup(AppDatabase.get(this).expenseDao()));
+            Classification verdict = parsed
+                    .map(t -> fresh.classify(t, System.currentTimeMillis()))
+                    .orElse(null);
+            String accountsReport = accounts.describe();
+
+            String report = report(decision, amount, when, parsed, known, lookup)
+                    + transferReport(verdict, accountsReport);
             String candidate = decision.sender.entityCode;
             boolean offerToAdd = candidate != null && !lookup.isKnown(candidate);
 
@@ -152,6 +178,65 @@ public class PasteActivity extends AppCompatActivity {
                     .append('\n');
         }
         return out.toString();
+    }
+
+    @NonNull
+    private static String transferReport(@Nullable Classification verdict,
+                                         @NonNull String accountsReport) {
+        StringBuilder out = new StringBuilder();
+        out.append("\nMY ACCOUNTS\n").append(accountsReport);
+        out.append("\nCLASSIFICATION\n");
+        if (verdict == null) {
+            out.append("  nothing parsed, so nothing to classify\n");
+        } else {
+            out.append("  ").append(verdict.kind).append('\n');
+            out.append("  ").append(verdict.reason).append('\n');
+            if (verdict.matchedExpenseId != null) {
+                out.append("  matched stored row ").append(verdict.matchedExpenseId).append('\n');
+            }
+        }
+        return out.toString();
+    }
+
+    private void addAccount() {
+        String mask = binding.accountMask.getText().toString();
+        String label = binding.accountLabel.getText().toString();
+        boolean card = binding.isCard.isChecked();
+        if (mask.replaceAll("\\D", "").length() < 3) {
+            Toast.makeText(this, "Needs at least three digits", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        io.execute(() -> {
+            long now = System.currentTimeMillis();
+            if (card) {
+                accounts.addCard(mask, label, now);
+            } else {
+                accounts.addAccount(mask, label, now);
+            }
+            // Echoes the digits actually stored, not the digits typed. Three is
+            // a legitimate mask length, so a mask entered one digit short is
+            // accepted and then matches nothing -- which looks exactly like
+            // transfer detection being broken until you read it back.
+            String stored = MyAccount.digitsOf(mask);
+            runOnUiThread(() -> {
+                Toast.makeText(this, "Added " + stored, Toast.LENGTH_SHORT).show();
+                binding.accountMask.setText("");
+                binding.accountLabel.setText("");
+                binding.isCard.setChecked(false);
+                run();
+            });
+        });
+    }
+
+    private void saveSelfName() {
+        String name = binding.selfName.getText().toString();
+        io.execute(() -> {
+            accounts.setSelfName(name);
+            runOnUiThread(() -> {
+                Toast.makeText(this, "Saved", Toast.LENGTH_SHORT).show();
+                run();
+            });
+        });
     }
 
     @NonNull

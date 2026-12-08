@@ -21,9 +21,11 @@ import androidx.room.TypeConverters;
                 KnownSender.class,
                 Expense.class,
                 ReviewItem.class,
-                ScanState.class
+                ScanState.class,
+                MyAccount.class,
+                AppSetting.class
         },
-        version = 5,
+        version = 6,
         exportSchema = false)
 @TypeConverters(Converters.class)
 public abstract class AppDatabase extends RoomDatabase {
@@ -39,6 +41,10 @@ public abstract class AppDatabase extends RoomDatabase {
     public abstract ReviewItemDao reviewItemDao();
 
     public abstract ScanStateDao scanStateDao();
+
+    public abstract MyAccountDao myAccountDao();
+
+    public abstract AppSettingDao appSettingDao();
 
     private static volatile AppDatabase instance;
 

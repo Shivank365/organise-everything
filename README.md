@@ -48,7 +48,9 @@ That is the complete list.
    one that recognises the body wins. Amounts are read as paise in a `long`;
    the transaction amount is anchored on the bank's verb, so a running balance
    or an available limit is never booked as an expense.
-4. **Store.** A message that no parser understands lands in review rather than
+4. **Classify.** Money moving between the user's own accounts is not spending.
+   See below.
+5. **Store.** A message that no parser understands lands in review rather than
    being lost. The row's key is the UPI reference where there is one, which is
    stable where a timestamp is not, mixed with the bank and the direction so
    that both legs of an internal transfer survive as two rows.
@@ -79,6 +81,44 @@ registry has ever contained.
 A family the parsers do not cover is not lost. It lands in the review bucket
 with the reason "no parser matched", which is how the next format announces
 itself.
+
+### Transfers and bill payments
+
+Moving money from one of your own accounts to another is not an expense, and
+neither is paying a credit-card bill — the card's spends were counted when they
+happened, so counting the settlement too would double every rupee that passed
+over that card. Both are stored and marked rather than dropped: a row that
+quietly vanished would be re-stored by the next scan, and there would be no way
+to see that the app had decided to ignore money. The list shows them struck
+through, with the reason kept on the row.
+
+Three strategies run, strongest first.
+
+| Strategy | What matches | Why that order |
+| --- | --- | --- |
+| UPI reference | The same reference on a debit and a credit | Exact, and needs no time window at all, so a credit alert that lags by days still pairs |
+| Counterparty name | A leg naming the account holder themselves | Survives a lagging alert too, and a bank truncating the name |
+| Amount and window | Same amount, opposite direction, two different accounts, within an hour | Last resort: the only one that can pair two unrelated transactions, so it demands registered masks on both sides |
+
+**None of them runs until you say which accounts are yours, and that is on
+purpose.** Deciding that a transfer is internal means knowing your account
+numbers, and this repository is public, so there are no defaults to seed: the
+`my_accounts` table ships empty, you add your own from the debug screen on the
+device, and the digits exist only in the on-device database. A fresh install
+therefore detects no transfers at all and says so rather than guessing. Banks
+disagree about how many digits they reveal — Canara shows three where Axis
+shows four — so a registered mask is compared by digit suffix, never as
+written.
+
+One asymmetry is deliberate. A leg carrying no account mask at all can still
+pair on its UPI reference, because absence of a mask is absence of evidence:
+every message this app reads is an alert addressed to you, so a reference
+appearing as both a debit and a credit cannot be a stranger's pair. A mask that
+*is* present and is not registered is treated as not yours, which is the case
+that distinction protects.
+
+The reference strategy remains the design's main assumption, and it is still
+unproven against a real matched pair.
 
 ## Build
 

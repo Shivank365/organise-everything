@@ -122,4 +122,17 @@ public class AxisAccountParserTest {
         assertFalse(parser.parse(null).isPresent());
         assertFalse(parser.parse("").isPresent());
     }
+
+    @Test
+    public void claimsAnAccountDebitThatNamesACard() {
+        String body = "INR 8,000.00 debited from A/c no. XX4903 on 05-11-26, 11:30:00 "
+                + "UPI/P2A/999888777666/Payment to card XX7310. Avl Bal INR 4,500.00";
+
+        ParsedTransaction parsed = new AxisAccountParser().parse(body).orElseThrow(
+                () -> new AssertionError("a bill payment leaves the account"));
+
+        assertEquals(800_000L, parsed.amountPaise);
+        assertEquals("the account it left, not the card it paid", "XX4903", parsed.accountMask);
+        assertEquals(Direction.DEBIT, parsed.direction);
+    }
 }
