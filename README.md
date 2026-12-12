@@ -42,7 +42,29 @@ month's total.
 | `READ_SMS` | Reads bank transaction alerts. The query is scoped by date in the `ContentResolver` selection and clamped so that nothing older than the moment the app was installed is ever read. There is no backfill, and no broadcast receiver: the inbox is read, never intercepted. |
 | `READ_CALENDAR` | Reads today's events for the Today tab, fresh on each visit. Read-only: nothing is written to the calendar, and no event is stored in this app's database. Requested from the Today tab, so the other tabs work without it. |
 
-That is the complete list.
+Those are the two the app asks for, and the only two it asks the user about.
+
+Adding WorkManager for the periodic scan merged four more into the manifest
+from the library's own, which is worth listing rather than letting someone
+discover them in the APK:
+
+| Merged in | What it is for |
+| --- | --- |
+| `ACCESS_NETWORK_STATE` | WorkManager's constraint trackers read connectivity state at startup. This job declares no network constraint and the tracker is the only thing that uses it. |
+| `WAKE_LOCK` | Held by WorkManager while a job runs, so the scan is not cut off halfway. |
+| `RECEIVE_BOOT_COMPLETED` | How the schedule survives a reboot. Genuinely needed here. |
+| `FOREGROUND_SERVICE` | For expedited work. This app never requests any. |
+
+**None of them can send anything anywhere.** `INTERNET` is still not declared
+— verified against the built release APK, not assumed — and without it no
+network call can be made whatever else is in the manifest.
+`ACCESS_NETWORK_STATE` is read-only: it reports whether a network exists, it
+does not grant use of one.
+
+Trimming the two that are unused is possible with a manifest `node="remove"`,
+but WorkManager constructs its network tracker eagerly whether or not any job
+constrains on it, so removing `ACCESS_NETWORK_STATE` risks a crash at startup.
+That change needs verifying on a device before it is made, and has not been.
 
 ## How a message becomes an expense
 

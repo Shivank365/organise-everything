@@ -4,7 +4,7 @@ What has been built, file by file; what each piece is responsible for; the
 invariants the code quietly depends on; and what is still owed.
 
 Verified against the tree on 13 December 2026.
-**343 tests, 29 suites, 0 failed, 0 skipped.**
+**350 tests, 32 suites, 0 failed, 0 skipped.**
 
 Companion documents: `README.md` explains the app to a reader. This file
 explains the code to whoever changes it next. A private handover document kept
@@ -18,9 +18,9 @@ so.
 
 | | Files | Lines |
 | --- | --- | --- |
-| `app/src/main/java` | 62 | 5,371 |
+| `app/src/main/java` | 65 | 5,520 |
 | `app/src/debug/java` | 4 | 765 |
-| `app/src/test/java` | 29 | 4,771 |
+| `app/src/test/java` | 32 | 5,015 |
 
 Test code is 89% of production code by line. That ratio is intentional: the
 parsing layer is a pile of regexes against bank wording that nobody can verify
@@ -196,6 +196,17 @@ other's marker rather than relying on registration order. Plus `MoneyParser`,
 | `ExpenseLookup` | Interface, so classification tests need no database |
 | `DaoExpenseLookup` | The one production implementation |
 
+### `work/`
+
+| File | Responsibility |
+| --- | --- |
+| `ScanWorker` | The six-hourly scan. Extends `Worker` so `doWork()` blocks until the scan finishes |
+| `ScanScheduler` | Registers it under the unique name `periodic-sms-scan`, `INTERVAL_HOURS = 6` |
+
+`OrganiseEverythingApp` (in the root package) calls `ScanScheduler` from
+`onCreate()`, inside a catch — see section 6.2 for why that guard is not
+optional.
+
 ### `ui/`
 
 Three tabs, each Fragment + ViewModel + `ListAdapter`/`DiffUtil` adapter.
@@ -303,13 +314,47 @@ debug APK contains the 11 KB.
 requires a `Migration` in `MIGRATIONS`, a test here, and committing the new
 JSON. The tests enforce the first two. Only git catches the third.
 
-### 6.2 The periodic scan does not exist
+### 6.2 The periodic scan — done
 
-Scanning is triggered from `ExpensesFragment.onResume()` → `ExpenseRepository.scan()`.
-That is the entire schedule. The planned six-hourly `WorkManager` job is not
-implemented and `WorkManager` is **not even a dependency** in the build. Until
-it exists, messages are only picked up when the user opens the expenses tab —
-and if the gap exceeds the 6-hour lookback, they are missed entirely.
+`ScanWorker` runs every six hours, registered by `ScanScheduler` from
+`OrganiseEverythingApp.onCreate()` under the unique name `periodic-sms-scan`.
+WorkManager persists the registration and restores it after a reboot. The
+foreground scan on `ExpensesFragment.onResume()` stays as it was; both now go
+through `ExpenseRepository.scanBlocking()`, so there is one assembly of the
+scanner rather than two to keep in step.
+
+The worker extends `Worker`, not a listenable worker, deliberately: WorkManager
+may stop the process the moment `doWork()` returns, and a scan still running
+would be cut off between reading a message and storing it.
+
+Three things this turned up that are worth carrying forward.
+
+**Scheduling must not be able to stop the app from starting.** The first
+version called `ScanScheduler` straight from `onCreate()` with no guard, and
+took down all 29 existing Robolectric suites, because WorkManager is not
+initialised there and an exception out of `onCreate()` means the app does not
+launch at all. It is caught and logged now. `ScanScheduler` itself stays
+strict so its own tests still see real failures;
+`OrganiseEverythingAppTest` covers the recovery path.
+
+**The interval and the lookback do not have to agree.**
+`SmsScanner.LOOKBACK_MILLIS` is measured back from `lastScannedAt`, not from
+now, so a run that Doze delays by ten hours still re-reads from six hours
+before the last *successful* scan and covers the gap. The interval decides how
+promptly a message is noticed, not whether it is noticed.
+
+**WorkManager merged four permissions into the manifest** —
+`ACCESS_NETWORK_STATE`, `WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED`,
+`FOREGROUND_SERVICE`. `INTERNET` is still absent, verified against the built
+release APK. The README lists them. Trimming the two that are unused needs
+device verification first, because WorkManager builds its network tracker
+eagerly regardless of whether any job constrains on connectivity.
+
+One honest gap in the tests: `KEEP` versus `UPDATE` is not distinguishable.
+Measured on WorkManager 2.12, re-enqueueing an identical request under either
+policy leaves the work id and the next scheduled time untouched, so a mutation
+between them passes. What the test does catch is work piling up or the
+registration being replaced.
 
 ### 6.3 `AXIS_CARD` spend wording is provisional
 
@@ -407,8 +452,9 @@ By test package, counted from the JUnit XML rather than estimated:
 | `data.transfer` | 2 | 37 |
 | `debug` | 2 | 21 |
 | `data.calendar` | 2 | 17 |
-| *(root — `MainActivityTest`)* | 1 | 1 |
-| **Total** | **29** | **343** |
+| `work` | 2 | 6 |
+| *(root — `MainActivityTest`, `OrganiseEverythingAppTest`)* | 2 | 2 |
+| **Total** | **32** | **350** |
 
 Note that transfer coverage is wider than the `data.transfer` row suggests:
 `ExpenseDaoTransferTest` (8) sits in `data` and `SmsScannerTransferTest` (9) in

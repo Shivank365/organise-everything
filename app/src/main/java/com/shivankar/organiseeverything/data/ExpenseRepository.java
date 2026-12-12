@@ -120,25 +120,42 @@ public class ExpenseRepository {
      * window stores nothing.
      */
     public void scan() {
-        io.execute(() -> {
-            long now = System.currentTimeMillis();
-            senders.ensureSeeded(now);
+        io.execute(() -> lastScan.postValue(scanBlocking().toString()));
+    }
 
-            // Built fresh each scan, so a sender or an account added since the
-            // last one is picked up without restarting the app.
-            TransferRules rules = myAccounts.snapshot();
-            SmsScanner scanner = new SmsScanner(
-                    new MessageFilter(senders.snapshot()),
-                    ParserRegistry.withDefaults(),
-                    expenses,
-                    reviews,
-                    scanState,
-                    zone,
-                    new TransferClassifier(rules, new DaoExpenseLookup(expenses)));
+    /**
+     * The scan itself, on the calling thread.
+     *
+     * <p>Exists for {@code ScanWorker}, which is already on a background
+     * thread and must not return from {@code doWork()} until the work is
+     * finished — handing it back early lets WorkManager kill the process
+     * mid-scan. Both callers come through here rather than each assembling
+     * their own scanner, because two assemblies are two things to keep in step
+     * and they would not stay in step.
+     *
+     * <p>Concurrent scans are safe by design rather than by locking:
+     * {@code scanUpTo} returns early when the watermark has already passed
+     * {@code now}, and the inserts are idempotent on {@code dedupeKey}. The
+     * worst a race costs is a duplicate count in the status line.
+     */
+    @NonNull
+    public ScanResult scanBlocking() {
+        long now = System.currentTimeMillis();
+        senders.ensureSeeded(now);
 
-            ScanResult result = scanner.scanUpTo(resolver, now);
-            lastScan.postValue(result.toString());
-        });
+        // Built fresh each scan, so a sender or an account added since the
+        // last one is picked up without restarting the app.
+        TransferRules rules = myAccounts.snapshot();
+        SmsScanner scanner = new SmsScanner(
+                new MessageFilter(senders.snapshot()),
+                ParserRegistry.withDefaults(),
+                expenses,
+                reviews,
+                scanState,
+                zone,
+                new TransferClassifier(rules, new DaoExpenseLookup(expenses)));
+
+        return scanner.scanUpTo(resolver, now);
     }
 
     /** The user's own accounts, for the debug screen to edit. */
