@@ -3,8 +3,8 @@
 What has been built, file by file; what each piece is responsible for; the
 invariants the code quietly depends on; and what is still owed.
 
-Verified against the tree at commit `6fd540f` on 13 December 2026.
-**338 tests, 28 suites, 0 failed, 0 skipped.**
+Verified against the tree on 13 December 2026.
+**343 tests, 29 suites, 0 failed, 0 skipped.**
 
 Companion documents: `README.md` explains the app to a reader. This file
 explains the code to whoever changes it next. A private handover document kept
@@ -18,11 +18,11 @@ so.
 
 | | Files | Lines |
 | --- | --- | --- |
-| `app/src/main/java` | 62 | 5,327 |
+| `app/src/main/java` | 62 | 5,371 |
 | `app/src/debug/java` | 4 | 765 |
-| `app/src/test/java` | 28 | 4,555 |
+| `app/src/test/java` | 29 | 4,771 |
 
-Test code is 86% of production code by line. That ratio is intentional: the
+Test code is 89% of production code by line. That ratio is intentional: the
 parsing layer is a pile of regexes against bank wording that nobody can verify
 by reading, so it is verified by example instead.
 
@@ -267,21 +267,41 @@ Other tables: `todo_items`, `known_senders`, `review_items`, `scan_state`
 
 ## 6. Pending work, ranked by what it would cost to get wrong
 
-### 6.1 Room migrations — the highest-risk item in the codebase
+### 6.1 Room migrations — done
 
-```java
-Room.databaseBuilder(...)
-    .fallbackToDestructiveMigration()   // ← drops and rebuilds on version bump
-```
+Previously the highest-risk item in the codebase, and now closed.
 
-There are **no `Migration` objects at all**. During development this is
-correct — the schema has been advanced by uninstall-and-reinstall nine times.
-On the phone it means the next schema bump silently empties the table, and
-because the scanner never backfills (invariant 7), the history cannot be
-rebuilt by rescanning.
+`exportSchema = true`, the baseline is committed at
+`app/schemas/com.shivankar.organiseeverything.data.AppDatabase/6.json`, and
+`fallbackToDestructiveMigration()` is gone — replaced by
+`AppDatabase.MIGRATIONS`, which is legitimately empty because no device holds
+a schema older than 6.
 
-**Before the first install meant to keep data: write real migrations and delete
-that call.** Nothing else on this list can destroy user data.
+`AppDatabaseMigrationTest` (5 tests) is the guard. Each one was verified by
+mutation — deliberately reintroducing the fault and confirming the test fails:
+
+| Mutation | Caught by |
+| --- | --- |
+| `fallbackToDestructiveMigration()` added back | `theDestructiveFallbackHasNotComeBack` |
+| version bumped with no migration | 3 tests |
+| `exportSchema` switched back to false | 4 tests |
+
+`everyVersionGapIsBridgedByAMigration` is the one that arms itself: today the
+oldest export equals the current version, so it passes trivially; the moment
+`7.json` appears it starts demanding a `Migration(6, 7)`.
+
+Two things to know. The schema version is read from the constant
+`AppDatabase.VERSION`, not the annotation — `@Database` is compiled with
+`RetentionPolicy.CLASS` and is simply absent at runtime, so reflecting on it
+returns null. And the schemas are attached to the **debug** source set's
+assets, because `MigrationTestHelper` reads them through the asset manager and
+Robolectric resolves that to the merged assets of the variant under test, not
+the test source set. Verified: the release APK contains no schema JSON, the
+debug APK contains the 11 KB.
+
+**The remaining obligation is procedural.** Bumping `AppDatabase.VERSION` now
+requires a `Migration` in `MIGRATIONS`, a test here, and committing the new
+JSON. The tests enforce the first two. Only git catches the third.
 
 ### 6.2 The periodic scan does not exist
 
@@ -360,9 +380,11 @@ spend branch as unverified.
 ### Add a column to `expenses`
 
 1. Add the field to `Expense`; add a `Converter` if it is an enum.
-2. Bump `AppDatabase.version`.
-3. **Write the `Migration`.** Do not lean on `fallbackToDestructiveMigration()`
-   once the phone holds real data. See section 6.1.
+2. Bump `AppDatabase.VERSION` (the constant; the annotation reads it).
+3. **Write the `Migration`**, add it to `AppDatabase.MIGRATIONS`, and test it
+   in `AppDatabaseMigrationTest`. There is no destructive fallback any more, so
+   skipping this throws at launch rather than emptying the table. Commit the
+   newly exported `app/schemas/<version>.json`.
 4. Extend `MonthlySummary` if it affects the total.
 
 ### Add a debug screen
@@ -380,13 +402,13 @@ By test package, counted from the JUnit XML rather than estimated:
 | Package | Suites | Tests |
 | --- | ---: | ---: |
 | `data.parse` | 8 | 105 |
+| `data` | 9 | 82 |
 | `data.sms` | 5 | 80 |
-| `data` | 8 | 77 |
 | `data.transfer` | 2 | 37 |
 | `debug` | 2 | 21 |
 | `data.calendar` | 2 | 17 |
 | *(root — `MainActivityTest`)* | 1 | 1 |
-| **Total** | **28** | **338** |
+| **Total** | **29** | **343** |
 
 Note that transfer coverage is wider than the `data.transfer` row suggests:
 `ExpenseDaoTransferTest` (8) sits in `data` and `SmsScannerTransferTest` (9) in
